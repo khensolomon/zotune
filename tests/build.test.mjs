@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildSite, replaceOnce, hashedPath } from '../scripts/build.mjs';
 import { readMessage, plan, stampedVersion } from '../scripts/release-plan.mjs';
-import { fromSemver } from '../scripts/version.mjs';
+import { fromPackageVersion } from '../scripts/app-version.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -17,7 +17,7 @@ test('the build is complete: every file the page and the service worker name exi
     const { files, shell, version } = await buildSite(out);
     const html = await readFile(join(out, 'index.html'), 'utf8');
     assert.match(html, new RegExp(`data-version="${version.replaceAll('.', '\\.')}"`), 'the built page carries the version');
-    assert.equal(version, fromSemver(JSON.parse(read('package.json')).version));
+    assert.equal(version, fromPackageVersion(JSON.parse(read('package.json')).version));
     // Files the page loads (script and link tags); <a> links are routes, not files.
     const refs = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]);
     for (const ref of refs) assert.ok(existsSync(join(out, ref)), `index.html names ${ref}, which the build lacks`);
@@ -65,8 +65,10 @@ test('release messages name a target, and only what is set up is released', () =
 });
 
 test('the release plan reads the version from package.json and refuses a half-stamped one', () => {
-  const version = fromSemver(JSON.parse(read('package.json')).version);
+  const version = fromPackageVersion(JSON.parse(read('package.json')).version);
   assert.equal(stampedVersion(read), version);
-  const stale = (p) => (p === 'package-lock.json' ? read(p).replace(/"version": "[^"]*"/, '"version": "26.101.1"') : read(p));
-  assert.throws(() => stampedVersion(stale), /package-lock\.json is not/);
+  const staleLock = (p) => (p === 'package-lock.json' ? read(p).replace(/"version": "[^"]*"/, '"version": "26.01.01+1"') : read(p));
+  assert.throws(() => stampedVersion(staleLock), /package-lock\.json is not/);
+  const staleApp = (p) => (p === 'src-tauri/tauri.conf.json' ? read(p).replace(/"versionCode": \d+/, '"versionCode": 1') : read(p));
+  assert.throws(() => stampedVersion(staleApp), /tauri\.conf\.json is not .* with store build/);
 });

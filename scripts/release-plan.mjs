@@ -7,8 +7,9 @@
 // The first line of the message must start with "release:" followed by web,
 // desktop or all ("release:web" and "release: web" both count). A version
 // written after the target (release: web 26.10.17.3) must be the stamped one.
-// The version is the one in package.json; package-lock.json must agree and
-// CHANGELOG.md must have a section for it.
+// The version is the one in package.json; package-lock.json and
+// src-tauri/tauri.conf.json must agree and CHANGELOG.md must have a section
+// for it.
 //
 // Prints the plan; inside GitHub Actions it is also written to $GITHUB_OUTPUT
 // as web, desktop, version and tag. Anything wrong stops with the reason.
@@ -17,11 +18,12 @@ import { readFileSync, appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { fromSemver } from './version.mjs';
+import { fromPackageVersion, semverOf, storeBuild } from './app-version.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TARGETS = ['web', 'desktop', 'all'];
-// Targets this repository can build. Desktop packaging is not set up yet.
+// Targets this repository can release. The apps are built and checked on
+// every push (ci.yml), but publishing them waits for signing keys.
 const AVAILABLE = ['web'];
 
 /** The target named by a commit message, and the version written after it, if any. */
@@ -37,11 +39,16 @@ export function readMessage(message) {
 
 /** The stamped version, after checking that the files that follow it agree. */
 export function stampedVersion(read) {
-  const semver = JSON.parse(read('package.json')).version;
-  const version = fromSemver(semver);
+  const stamped = JSON.parse(read('package.json')).version;
+  const version = fromPackageVersion(stamped);
   const problems = [];
   const lock = JSON.parse(read('package-lock.json'));
-  if (lock.version !== semver || (lock.packages?.[''] && lock.packages[''].version !== semver)) problems.push(`package-lock.json is not ${semver}`);
+  if (lock.version !== stamped || (lock.packages?.[''] && lock.packages[''].version !== stamped)) problems.push(`package-lock.json is not ${stamped}`);
+  const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
+  const build = storeBuild(version);
+  if (tauri.version !== semverOf(version) || tauri.bundle?.android?.versionCode !== build || tauri.bundle?.iOS?.bundleVersion !== String(build)) {
+    problems.push(`src-tauri/tauri.conf.json is not ${semverOf(version)} with store build ${build}`);
+  }
   if (!read('CHANGELOG.md').includes(`\n### v${version} — `)) problems.push('CHANGELOG.md has no section for it');
   if (problems.length) throw new Error(`package.json says ${version}, but ${problems.join('; ')}. Stamp with: node scripts/version.mjs --note "…" --apply`);
   return version;

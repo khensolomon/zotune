@@ -1,26 +1,26 @@
 // Release version (Node standard library only).
 //
-//   node scripts/version.mjs                      show the next version
-//   node scripts/version.mjs --note "…" [--note "…"] --apply
+//   node scripts/version.mjs                                  show the next version
+//   node scripts/version.mjs --note "…" [--note "…"] --apply  stamp it
+//   node scripts/version.mjs --note "…" --build 40 --apply    a higher build number of choice
 //
-// Versions are vYY.MM.DD.N: the release date and N, the number of the release
-// on that day. package.json is the only place the version is written, as
-// YY.MMDD.N (valid semver that orders correctly); package-lock.json follows it
-// and CHANGELOG.md gets a section with the notes given. The page receives the
-// version when it is served or built (desktop/app-version.js). Without
-// --apply nothing is written.
+// The version is today's date and the next build number (scripts/app-version.mjs
+// has the form and why the build number never starts again). A stamp writes
+// package.json, the source; package-lock.json and src-tauri/tauri.conf.json,
+// which follow it; and a CHANGELOG.md section with the notes given. Everything
+// is read and checked before anything is written. Without --apply nothing is
+// written.
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import appVersionModule from '../desktop/app-version.js';
-
-export const { toSemver, fromSemver, releaseDate } = appVersionModule;
+import { fromPackageVersion, packageVersion, semverOf, storeBuild, releaseDate } from './app-version.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const FILES = {
   pkg: join(ROOT, 'package.json'),
   lock: join(ROOT, 'package-lock.json'),
+  tauri: join(ROOT, 'src-tauri', 'tauri.conf.json'),
   changelog: join(ROOT, 'CHANGELOG.md')
 };
 const VERSIONS_HEADING = '## Versions';
@@ -30,38 +30,60 @@ function fail(message) {
   process.exit(1);
 }
 
-/** The version after `current` on `date` (a Date, local time). */
-export function nextVersion(current, date) {
+/**
+ * The version after `current` (yy.mm.dd.build) on `date` (a Date, local time):
+ * that date and the next build number, or `build` if given and higher.
+ */
+export function nextVersion(current, date, build) {
   const p = (n) => String(n).padStart(2, '0');
   const today = `${p(date.getFullYear() % 100)}.${p(date.getMonth() + 1)}.${p(date.getDate())}`;
   const m = /^(\d{2}\.\d{2}\.\d{2})\.(\d+)$/.exec(current);
   if (!m) throw new Error(`Invalid current version: ${current}`);
   if (m[1] > today) throw new Error(`The current version ${current} is later than today (${today}).`);
-  return m[1] === today ? `${today}.${Number(m[2]) + 1}` : `${today}.1`;
+  const last = Number(m[2]);
+  const next = build ?? last + 1;
+  if (!Number.isInteger(next) || next <= last) throw new Error(`The build number must be a whole number above ${last}; got ${build}.`);
+  const version = `${today}.${next}`;
+  storeBuild(version); // refuses a number the stores cannot take
+  return version;
+}
+
+/** tauri.conf.json with the version of `version` written in; refuses one without the store sections. */
+export function stampTauri(conf, version) {
+  if (!conf.bundle?.android || !conf.bundle?.iOS) throw new Error('src-tauri/tauri.conf.json has no bundle.android or bundle.iOS');
+  return {
+    ...conf,
+    version: semverOf(version),
+    bundle: {
+      ...conf.bundle,
+      android: { ...conf.bundle.android, versionCode: storeBuild(version) },
+      iOS: { ...conf.bundle.iOS, bundleVersion: String(storeBuild(version)) }
+    }
+  };
 }
 
 async function main() {
   const args = process.argv.slice(2);
   const apply = args.includes('--apply');
   const notes = [];
+  let build;
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--note') {
+    if (args[i] === '--note' || args[i] === '--build') {
       const text = args[i + 1];
-      if (!text || text.startsWith('--')) fail('--note needs a text.');
-      notes.push(text.trim());
+      if (!text || text.startsWith('--')) fail(`${args[i]} needs a value.`);
+      if (args[i] === '--note') notes.push(text.trim());
+      else build = Number(text);
       i++;
     } else if (args[i] !== '--apply') fail(`Unknown argument: ${args[i]}`);
   }
 
   const pkg = JSON.parse(await readFile(FILES.pkg, 'utf8'));
-  const current = { version: fromSemver(pkg.version) };
-  const now = new Date();
-  const version = nextVersion(current.version, now);
-  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const semver = toSemver(version);
+  const current = fromPackageVersion(pkg.version);
+  const version = nextVersion(current, new Date(), build);
+  const date = releaseDate(version);
 
-  console.log(`current  v${current.version}`);
-  console.log(`next     v${version}  (package.json ${semver}, ${date})`);
+  console.log(`current  v${current}`);
+  console.log(`next     v${version}  (package.json ${packageVersion(version)}, installers ${semverOf(version)}, store build ${storeBuild(version)}, ${date})`);
   if (!apply) {
     console.log('Dry run. Add --note "…" for each change and --apply to write.');
     return;
@@ -74,15 +96,17 @@ async function main() {
   const insertAt = at + VERSIONS_HEADING.length + 1;
   const section = `\n### v${version} — ${date}\n\n${notes.map((n) => `- ${n}`).join('\n')}\n`;
 
-  pkg.version = semver;
+  const tauri = stampTauri(JSON.parse(await readFile(FILES.tauri, 'utf8')), version);
   const lock = JSON.parse(await readFile(FILES.lock, 'utf8'));
-  lock.version = semver;
-  if (lock.packages?.['']) lock.packages[''].version = semver;
+  pkg.version = packageVersion(version);
+  lock.version = pkg.version;
+  if (lock.packages?.['']) lock.packages[''].version = pkg.version;
 
   await writeFile(FILES.pkg, `${JSON.stringify(pkg, null, 2)}\n`);
   await writeFile(FILES.lock, `${JSON.stringify(lock, null, 2)}\n`);
+  await writeFile(FILES.tauri, `${JSON.stringify(tauri, null, 2)}\n`);
   await writeFile(FILES.changelog, changelog.slice(0, insertAt) + section + changelog.slice(insertAt));
-  console.log(`Wrote v${version} to package.json, package-lock.json and CHANGELOG.md.`);
+  console.log(`Wrote v${version} to package.json, package-lock.json, src-tauri/tauri.conf.json and CHANGELOG.md.`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
