@@ -18,7 +18,8 @@ import { askForConsent } from './components/consent.js';
 import { appVersion } from './version.js';
 
 const bridge = window.zotune;
-if (bridge) document.documentElement.classList.add('is-desktop', `platform-${bridge.platform}`);
+// The apps (src-tauri/bridge.js): is-desktop or is-mobile, and the system's name.
+if (bridge) document.documentElement.classList.add(`is-${bridge.kind}`, `platform-${bridge.platform}`);
 
 const view = document.getElementById('view');
 const footer = document.getElementById('footer');

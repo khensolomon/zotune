@@ -1,9 +1,11 @@
 # Changelog
 
-Versions are written **vYY.MM.DD.N**: the date of the release and N, the number
-of the release on that day (1 for the first). `app/version.json` holds the
-version. `package.json` holds the same version as YY.MMDD.N (v26.10.16.1 is
-26.1016.1) so that tools comparing versions put them in the right order.
+Versions are written **vYY.MM.DD.N**: the date of the release and N, the build
+number. From December 2026 the build number is one counter for the web and the
+apps that goes up with every version and never starts again (v26.12.30.3 follows
+v26.10.18.2); before that, N counted the releases of each day. `package.json`
+holds the version as YY.MM.DD+N (`26.12.30+3`); README.md, "Versions", has the
+other forms.
 
 A new version is made with `node scripts/version.mjs --note "…" --apply`; without
 `--apply` the script only shows the next version.
@@ -58,9 +60,11 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 - A guide on the empty definition page that fits first-time and returning readers.
 - Settings for appearance, bookmarks and likes, downloads and suggestions.
 
-### Desktop
-- Frameless Electron window with its own window controls; macOS keeps its native
-  buttons.
+### Apps
+- The same app on Windows, macOS and Linux (Tauri): a frameless window with its own
+  window controls; macOS keeps its native buttons. The top bar moves the window.
+- Android and iOS apps from the same shell (built in CI; not yet in the stores).
+- zotune:// links open the app at that page.
 
 ## Versions
 

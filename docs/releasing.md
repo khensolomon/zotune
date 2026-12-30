@@ -31,7 +31,7 @@ Compression over the network is left to the host.
 
 ```sh
 node scripts/version.mjs --note "…" --apply
-git commit -am "release: web 26.10.17.3"
+git commit -am "release: web 26.12.30.3"
 ```
 
 The commit reaches master either pushed directly or as a pull request merged
@@ -43,12 +43,12 @@ special commit.
 | First line | Releases |
 |---|---|
 | `release: web` | Tests, build, deploy to Cloudflare |
-| `release: desktop` | Not set up yet; the plan stops with that reason |
+| `release: desktop` | Not set up yet (the apps need signing keys, below); the plan stops with that reason |
 | `release: all` | Both; stops for the same reason until desktop is set up |
 
 A version written after the target must be the stamped one. The version is
-the one in `package.json`; `package-lock.json` must agree and `CHANGELOG.md`
-must have a section for it. The build writes it into the page. Other pushes, a README change included,
+the one in `package.json`; `package-lock.json` and `src-tauri/tauri.conf.json`
+must agree and `CHANGELOG.md` must have a section for it. The build writes it into the page. Other pushes, a README change included,
 only run the tests; they never deploy.
 
 ## One-time setup
@@ -75,3 +75,46 @@ only run the tests; they never deploy.
    Settings → Build: disconnect the repository. Releases arrive only from the
    workflow; Cloudflare builds nothing itself. The Worker name in
    `wrangler.jsonc` (`zotune`) must match the project's name.
+
+## The addresses
+
+One Worker, `zotune`, serves the site, and one set of data stands behind it:
+`beta.zotune.com` now, `zotune.com` when the site is opened to everyone. Both
+names point at the same Worker; there is no second deployment and, once the API
+exists, no second database.
+
+`beta.zotune.com` used to be a Cloudflare Tunnel to a self-hosted server, which
+answers Error 1033 whenever that server is off. To move it to the Worker, once:
+
+1. **DNS → Records**: delete the `beta` CNAME that points at
+   `<id>.cfargotunnel.com`.
+2. **Zero Trust → Networks → Tunnels**: remove `beta.zotune.com` from the
+   tunnel's public hostnames (or delete the tunnel if nothing else uses it).
+3. **Workers & Pages → zotune → Settings → Domains & Routes → Add → Custom
+   domain**: `beta.zotune.com`. Cloudflare makes the DNS record and the
+   certificate itself.
+4. Optional: repository variable `SITE_URL` = `https://beta.zotune.com`, if
+   the bot protection on that name lets GitHub's machines read the page (see
+   step 4 of the one-time setup).
+
+The custom domain is kept in the dashboard rather than in `wrangler.jsonc`, so
+the deploy token needs no permission on the zone.
+
+## The apps
+
+CI builds the Linux app on every push, and compiles the Android and iOS apps
+(advisory until they have run on a device). Publishing them waits for keys,
+which only the owner can make:
+
+1. **Android**: an upload keystore (`keytool -genkeypair …`), kept as the
+   secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`;
+   a Google Play developer account with the app `com.zotune.app`.
+2. **iOS**: an Apple developer account; the App ID `com.zotune.app`, a
+   distribution certificate, an App Store profile and an App Store Connect API
+   key, as secrets.
+3. **Desktop**: a key for Tauri's updater (`npx tauri signer generate`) if the
+   apps are to update themselves; a Developer ID (macOS) and a code-signing
+   certificate (Windows) if they are to open without a warning.
+
+Lai Siangtho's `docs/releasing.md` has the same steps worked through; its
+workflows are the model for `release: desktop` and a mobile release here.

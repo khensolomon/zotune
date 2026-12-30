@@ -1,0 +1,4 @@
+# Built by cargo, and the projects `tauri android init` / `tauri ios init`
+# generate (CI makes them in each run).
+/target/
+/gen/

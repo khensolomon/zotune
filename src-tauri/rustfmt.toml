@@ -1,0 +1,3 @@
+# Lines up to 140 columns, as the JavaScript in this repository is written.
+max_width = 140
+use_small_heuristics = "Max"

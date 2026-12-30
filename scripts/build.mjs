@@ -22,9 +22,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import appVersionModule from '../desktop/app-version.js';
-
-const { appVersion, stampHtml } = appVersionModule;
+import { appVersion, stampHtml } from './app-version.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const APP = join(ROOT, 'app');
@@ -74,7 +72,7 @@ function outputDir(args) {
   if (i >= 0 && !args[i + 1]) throw new Error('--out needs a directory.');
   const out = resolve(i >= 0 ? args[i + 1] : join(ROOT, 'dist', 'web'));
   // The output is deleted before each build: refuse anything that holds source.
-  for (const kept of [ROOT, APP, join(ROOT, 'scripts'), join(ROOT, 'tests'), join(ROOT, 'desktop')]) {
+  for (const kept of [ROOT, APP, join(ROOT, 'scripts'), join(ROOT, 'tests'), join(ROOT, 'src-tauri')]) {
     if (out === kept || kept.startsWith(out + sep) || out.startsWith(APP + sep)) {
       throw new Error(`Refusing to build into ${out}: it would delete source files.`);
     }

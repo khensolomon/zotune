@@ -6,17 +6,20 @@ three places:
 | Target | Audience | Shell |
 | --- | --- | --- |
 | Web (zotune.com) | Readers and testers, mostly on Android phones | Browser + service worker (installable PWA) |
-| Desktop | Checkers and dataset maintainers on Windows, macOS, Linux | Electron, frameless window |
+| Desktop | Checkers and dataset maintainers on Windows, macOS, Linux | Tauri, frameless window |
+| Phones | Readers on Android and iOS | Tauri, the same shell |
 | Development | Maintainers | `npm run serve` (Node stdlib static server) |
 
-The application code in `app/` never depends on Electron. Desktop-only behaviour
-(window controls, OS deep links) is reached through a small, optional bridge
-(`window.zotune`) exposed by `desktop/preload.js`. When the bridge is absent the app
-behaves as a website.
+The application code in `app/` never depends on the shell. What only an app can do
+(window controls, OS deep links) is reached through a small, optional bridge,
+`window.zotune`, which the shell puts in the page (`src-tauri/bridge.js`). When the
+bridge is absent the app behaves as a website.
 
-Rationale: most readers and testers use Android phones, where Electron does not run.
-A single web codebase keeps phone and desktop behaviour identical; Electron adds a
-native window, offline install and OS integration for the few desktop users.
+Rationale: most readers and testers use Android phones. One web codebase keeps
+phone and desktop behaviour identical; Tauri gives it a native window on the
+desktop and an app on Android and iOS from the same shell, using the system's own
+webview (installers of a few MB, where Electron's were about 100 MB and had no
+phone build).
 
 ## Repository layout
 
@@ -37,15 +40,16 @@ app/                    the SPA (runs as-is in development; bundled for release)
   data/source.json      which version of the dictionary tables to read
   data/books.json       Bible book names for verse references
   sw.js                 service worker (web only)
-desktop/                Electron main and preload
+src-tauri/              the apps' shell (Rust): window, links, bridge.js
+assets/icons/           sources of the apps' icons (assets/icons/README.md)
 scripts/serve.mjs       development server with SPA fallback (--dist serves the build)
 scripts/build.mjs       production build into dist/web (docs/releasing.md)
 tests/                  node:test unit tests
 docs/                   this document
 ```
 
-No bundler, no framework, no runtime dependencies. Electron is the only
-development dependency.
+No framework and no runtime dependencies. esbuild (the release build) and the
+Tauri command line (the apps) are the only development dependencies.
 
 ## Front end
 
@@ -181,17 +185,40 @@ Plain CSS with custom properties. Rules carried over from the approved mockups:
 - Fonts are self-hosted (Figtree for UI, Source Serif 4 for Zolai headwords and
   examples) so the desktop app and offline web work without network access.
 
-## Desktop shell (Electron)
+## The apps (Tauri)
 
-- `frame: false` on Windows and Linux with window controls drawn in the header;
-  `titleBarStyle: 'hidden'` on macOS so the native traffic lights stay.
-- The header is the drag region (`-webkit-app-region: drag`); links, inputs and
-  buttons opt out.
-- Security: `contextIsolation`, `sandbox`, no `nodeIntegration`, navigation and
-  `window.open` restricted to the app origin (external links open in the system
-  browser), strict Content Security Policy in `index.html`.
-- Preload exposes only: platform name, minimise / maximise / close, maximised state,
-  and a deep-link listener.
+One shell, `src-tauri/`, for Windows, macOS, Linux, Android and iOS. It shows the
+release build of `app/` (`dist/web`, the files the website serves) and nothing
+else.
+
+- Identifier `com.zotune.app` on every system, the stores included.
+- The page reaches the shell only through `window.zotune` (`src-tauri/bridge.js`,
+  run before the page's own scripts). It carries `platform` (Node's names:
+  `darwin`, `win32`, `linux`, `android`, `ios`), `kind` (`desktop` or `mobile`),
+  `frame`, the window's buttons, moving the window by the top bar, and the
+  `zotune://` links the app was opened with. Nothing else of the system is
+  exposed; `capabilities/` grants exactly those calls.
+- Window: no title bar on Windows and Linux, where the page draws minimise,
+  maximise and close; on macOS the system's buttons stay, over the bar. The top
+  bar moves the window and a double press on it maximises (WebKitGTK and
+  WebView2 ignore CSS `app-region`, so the bridge asks the shell to move the
+  window). Size and place are kept between runs.
+- Navigation: the window stays on the app's own origin. http and https links,
+  and anything opened in a new window, go to the system browser; any other
+  address goes nowhere (`src/policy.rs`, tested by `cargo test`).
+- Links: `zotune://definition/itna` opens `/definition/itna`, on every system. A
+  link clicked while the app is open goes to the open window (one copy only on the
+  desktop). Links that would open the app from `https://zotune.com/…` (Android
+  App Links, iOS universal links) need files served by the site and are not set
+  up yet.
+- Phones: the page draws under the status bar and the home indicator and keeps
+  its top bar and its end clear of them (`env(safe-area-inset-*)`). Not yet run
+  on a device; CI compiles both.
+- Analytics are off in the apps, as before. The service worker is web only.
+- Security: the page's own Content Security Policy applies (it allows the shell's
+  IPC, `ipc:` and `http://ipc.localhost`); the shell adds none of its own.
+- The desktop apps are not signed yet and do not update themselves: both need
+  keys (open decision 4). Tauri's updater can be added then, as Lai Siangtho has it.
 
 ## Back end (Cloudflare) — proposed, not implemented
 
@@ -208,6 +235,12 @@ Plain CSS with custom properties. Rules carried over from the approved mockups:
 
 The public dictionary stays static: a reader never needs the API. The API is only for
 writing (votes, likes, proposals) and for the workspace.
+
+Decision (December 2026): one Worker and one set of data. `beta.zotune.com` is
+the same Worker as `zotune.com` will be, on the same D1 database and R2 bucket,
+not a copy with its own. Nothing runs on a self-hosted server; the Cloudflare
+Tunnel that served `beta.zotune.com` is retired (docs/releasing.md, "The
+addresses").
 
 ## Contributions
 
@@ -356,5 +389,6 @@ Follow-ups, to be measured on a low-end Android phone first:
 2. Vote outcome: how many trusted "correct" votes move a sense from draft to
    reviewed, and whether a single "no" from a reviewer overrides them.
 3. Email contributions: one public address, or per-contributor addresses.
-4. Desktop distribution: unsigned builds for a small group of checkers first, or
-   signed installers from the start.
+4. App distribution: unsigned desktop builds for a small group of checkers first, or
+   signed installers from the start; and when the Android and iOS apps go to the
+   stores' test tracks.

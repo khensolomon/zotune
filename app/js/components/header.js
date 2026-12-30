@@ -1,5 +1,5 @@
 // Shared header: menu on the left, status and user on the right, window
-// controls when running in the desktop shell.
+// controls when running in the desktop app (src-tauri/bridge.js).
 
 import { h, icon, ICONS, mount } from '../dom.js';
 import { onStatus } from '../search-client.js';
@@ -106,8 +106,12 @@ export function createHeader(root) {
 
   const stats = statisticsReminder();
   const bridge = window.zotune;
-  const tools = h('div', { class: 'tools' }, stats, status, user, bridge && bridge.platform !== 'darwin' ? windowControls(bridge) : null);
+  // Windows and Linux: the window has no title bar, so the page draws its
+  // buttons; macOS keeps its own over the bar; phones have none.
+  const tools = h('div', { class: 'tools' }, stats, status, user, bridge?.frame === 'buttons' ? windowControls(bridge) : null);
   mount(root, nav, tools);
+  // The bar is where the window is moved from (src-tauri/bridge.js).
+  bridge?.dragRegion?.(root);
 
   onStatus((s) => {
     status.dataset.state = s.state;

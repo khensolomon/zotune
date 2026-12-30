@@ -1,0 +1,6 @@
+{
+  "default": "desktop.png",
+  "bg_color": "#000000",
+  "android_bg": "android-background.png",
+  "android_fg": "android-foreground.png"
+}

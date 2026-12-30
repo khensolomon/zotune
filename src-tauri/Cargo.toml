@@ -1,0 +1,44 @@
+[package]
+name = "zotune"
+# The app's version is package.json's (scripts/app-version.mjs); build.rs reads
+# it at build time and scripts/version.mjs stamps tauri.conf.json. This one is
+# never shown.
+version = "0.0.0"
+description = "zotune — Zolai–English dictionary"
+authors = ["Khen Solomon Lethil"]
+license = "Apache-2.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[lib]
+# The mobile targets load the app as a library; desktop links it into main.rs.
+name = "zotune_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+# build.rs reads the version from package.json.
+serde_json = "1"
+
+[dependencies]
+tauri = { version = "~2.13", features = [] }
+tauri-plugin-opener = "2.7"
+# zotune:// links the system opens the app with (src/links.rs).
+tauri-plugin-deep-link = "2.4"
+# tauri::generate_context! refers to it.
+serde_json = "1"
+url = "2"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# deep-link: a link that starts a second copy goes to the first (src/links.rs).
+tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
+tauri-plugin-window-state = "2.5"
+
+[profile.release]
+# A smaller download; the app is not compute-bound.
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

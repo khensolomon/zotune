@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<!-- Android adaptive icon, foreground: the mark at 40 %, so all of it lies inside the circle a launcher may cut. -->
+<path fill="#fff" fill-rule="evenodd" transform="translate(307.20 307.20) scale(1.02400)" d="M 0 360 V 100 A 100 100 0 0 1 100 0 C 100 75 174 75 174 150 V 400 A 174 88 0 0 0 0 360Z M 152 0 H 336 A 64 64 0 0 1 400 64 V 190 A 174 66 0 0 0 226 124 C 226 75 152 75 152 0Z M 226 176 A 174 184 0 0 1 400 360 A 174 88 0 0 0 226 400Z M 48 150 a 32 32 0 1 0 64 0 a 32 32 0 1 0 -64 0Z"/>
+</svg>

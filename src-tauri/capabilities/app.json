@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "app",
+  "description": "What the page may ask of the shell on every system: the core defaults (events, and reading the window's state) and the zotune:// links the app was opened with (src/links.rs). Nothing of the plugins: the opener is used from Rust only, after the shell's own checks.",
+  "windows": ["main"],
+  "permissions": ["core:default", "allow-take-links"]
+}

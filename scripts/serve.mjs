@@ -15,9 +15,7 @@ import { existsSync } from 'node:fs';
 import { readFile, stat, readdir } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import appVersionModule from '../desktop/app-version.js';
-
-const { appVersion, stampHtml } = appVersionModule;
+import { appVersion, stampHtml } from './app-version.mjs';
 
 const DIST = process.argv.includes('--dist');
 const ROOT = resolve(fileURLToPath(new URL(DIST ? '../dist/web' : '../app', import.meta.url)));
