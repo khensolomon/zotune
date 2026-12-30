@@ -1,13 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { matchKey, markedParts } from '../app/js/text.js';
 import { buildIndex, search, resolve, neighbours } from '../app/js/search-index.js';
 import { route, match, hashPath } from '../app/js/router.js';
-
-const require = createRequire(import.meta.url);
-const { deepLinkPath } = require('../desktop/links.js');
 
 const docs = [
   { id: 'w1', word: 'it', gloss: 'love', keys: [['it', 'word', 0], ['love', 'english', 0]] },
@@ -73,14 +69,6 @@ test('router matches deep links', () => {
   assert.deepEqual(match('/definition/it%20na'), { view: 'word', params: { word: 'it na' } });
   assert.deepEqual(match('/definition/'), { view: 'empty', params: {} });
   assert.equal(match('/nowhere'), null);
-});
-
-test('desktop deep links map to app paths', () => {
-  assert.equal(deepLinkPath('zotune://definition/itna'), '/definition/itna');
-  assert.equal(deepLinkPath('zotune://definition/it%20na'), '/definition/it%20na');
-  assert.equal(deepLinkPath('zotune://about/'), '/about');
-  assert.equal(deepLinkPath('https://example.com/'), null);
-  assert.equal(deepLinkPath('not a url'), null);
 });
 
 test('hash addresses become plain paths; anchors are left alone', () => {

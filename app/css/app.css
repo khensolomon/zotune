@@ -272,9 +272,14 @@ img { display: block; }
 
 @keyframes pulse { 50% { opacity: 0.3; } }
 
-/* Desktop (Electron) window */
-.is-desktop .topbar { -webkit-app-region: drag; user-select: none; }
-.is-desktop .topbar a, .is-desktop .topbar button { -webkit-app-region: no-drag; }
+/* The phone apps draw under the status bar and the home indicator: the top
+   bar starts below the one, and the page ends above the other. */
+.is-mobile .topbar { height: calc(56px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+.is-mobile body { padding-bottom: env(safe-area-inset-bottom); }
+
+/* The desktop app's window has no title bar: the top bar moves it
+   (src-tauri/bridge.js, dragRegion), so its text is not selectable. */
+.is-desktop .topbar { user-select: none; -webkit-user-select: none; }
 .is-desktop.platform-darwin .topbar { padding-left: 84px; }
 .is-desktop:not(.platform-darwin) .topbar { padding-right: 4px; }
 .is-desktop:not(.platform-darwin) .tools { margin-right: 0; }

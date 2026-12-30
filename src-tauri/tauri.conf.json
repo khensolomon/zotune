@@ -1,0 +1,68 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "zotune",
+  "mainBinaryName": "zotune",
+  "version": "26.10.18",
+  "identifier": "com.zotune.app",
+  "build": {
+    "frontendDist": "../dist/web",
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeDevCommand": "npm run serve",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "capabilities": ["app", "desktop"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "rpm", "appimage", "nsis", "app", "dmg"],
+    "publisher": "Khen Solomon Lethil",
+    "copyright": "Copyright © 2026 Khen Solomon Lethil",
+    "category": "Reference",
+    "shortDescription": "Zolai–English dictionary",
+    "longDescription": "zotune: a Zolai–English dictionary that works offline, with meanings, examples and the words built on each word.",
+    "homepage": "https://zotune.com",
+    "license": "Apache-2.0",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "13.3",
+      "signingIdentity": "-"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "android": {
+      "minSdkVersion": 26,
+      "versionCode": 2
+    },
+    "iOS": {
+      "minimumSystemVersion": "16.4",
+      "bundleVersion": "2"
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["zotune"]
+      },
+      "mobile": [
+        {
+          "scheme": ["zotune"],
+          "appLink": false
+        }
+      ]
+    }
+  }
+}

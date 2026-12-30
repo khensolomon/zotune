@@ -3,7 +3,7 @@
 // Google's script is not requested and nothing is sent until the visitor
 // allows it (the consent card, or Settings). It stays off without a choice,
 // after "No thanks", when the browser sends the Global Privacy Control signal,
-// and in the desktop app.
+// and in the apps (desktop, Android, iOS).
 //
 // On http://localhost (npm run serve) the card and the switch work as on the
 // site, but nothing is sent: each event is printed in the browser console
