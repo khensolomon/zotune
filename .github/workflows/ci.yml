@@ -1,4 +1,6 @@
-# Every push and pull request: the tests and a production build.
+# Every push and pull request: the tests and a production build, and the
+# apps (src-tauri): the Linux app built and its Rust tested, and the Android
+# and iOS apps compiled (advisory: they do not mark a commit red yet).
 #
 # The release workflow calls this same file as its gate (with `gate: true`),
 # so a release is tested by exactly these steps. A push whose message starts
@@ -25,12 +27,9 @@ jobs:
   test:
     if: inputs.gate || github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'release:')
     runs-on: ubuntu-latest
-    env:
-      # Electron is only needed to run the desktop app, not to test or build.
-      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -39,3 +38,98 @@ jobs:
       - run: npm test
       # The build exactly as a release makes it.
       - run: npm run build
+
+  # The desktop app's shell, on Linux: its tests, lints, and a build that
+  # embeds the page exactly as a release does.
+  app:
+    if: inputs.gate || github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'release:')
+    # Pinned: package names change between releases, and the app is built
+    # against 24.04's WebKitGTK.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install the webview
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev build-essential file
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      # The page first: the shell embeds dist/web when it compiles.
+      - run: npm run build
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - run: npx tauri build --debug --no-bundle
+
+  # The phone apps compile. Not on the release gate, and advisory until they
+  # have been run on a device: continue-on-error keeps a failure here from
+  # marking the commit red.
+  android:
+    if: ${{ !inputs.gate && (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'release:')) }}
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      # The runner image carries the Android SDK (ANDROID_HOME); only the NDK
+      # is added.
+      - name: Install the NDK
+        run: |
+          sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
+          if [ -z "$sdkmanager" ]; then echo "::error::no sdkmanager under $ANDROID_HOME/cmdline-tools"; exit 1; fi
+          (yes || true) | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" --install "ndk;28.2.13676358"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npx tauri android init --ci
+      # The app's icons into the generated project (assets/icons/README.md).
+      - run: npm run app:icons
+      - run: npx tauri android build --debug --apk --target aarch64
+
+  ios:
+    if: ${{ !inputs.gate && (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'release:')) }}
+    runs-on: macos-latest
+    continue-on-error: true
+    # A stuck macOS runner ends here rather than at GitHub's six hours.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npx tauri ios init --ci
+      # iOS takes its icons from the opaque source (assets/icons/README.md).
+      - run: npx tauri icon assets/icons/ios.png -o src-tauri/icons
+      # For the simulator: no signing needed to prove it compiles.
+      - run: npx tauri ios build --debug --target aarch64-sim --no-sign
