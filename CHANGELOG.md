@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v26.12.31.6 — 2026-12-31
+
+- The sign-in buttons work: a click on them now reaches the server instead of the page's own router, which answered "This page does not exist".
+
 ### v26.12.31.5 — 2026-12-31
 
 - Sign in with Google, GitHub or Apple from Settings → Account, as MyOrdbok does it: one account across providers by verified email, sessions of 30 days kept only as hashes, and the levels member, editor, admin and owner. The header shows the member's picture.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { matchKey, markedParts } from '../app/js/text.js';
 import { buildIndex, search, resolve, neighbours } from '../app/js/search-index.js';
-import { route, match, hashPath } from '../app/js/router.js';
+import { route, match, hashPath, isServerPath } from '../app/js/router.js';
 
 const docs = [
   { id: 'w1', word: 'it', gloss: 'love', keys: [['it', 'word', 0], ['love', 'english', 0]] },
@@ -107,4 +107,11 @@ test('a failed sign-in is explained; a sign-in starts on this site and comes bac
   assert.equal(signInError('new_code'), 'Sign-in failed (new_code).');
   assert.equal(startPath('github', '/settings'), '/api/auth/github/start?return=%2Fsettings');
   assert.throws(() => startPath('twitter', '/'), /Unknown sign-in provider/);
+});
+
+test('a click on a sign-in link or a file leaves the page; a click on a page of the app does not', async () => {
+  const { startPath } = await import('../app/js/account.js');
+  for (const p of ['github', 'google', 'apple']) assert.equal(isServerPath(new URL(startPath(p, '/settings'), 'https://zotune.com').pathname), true, p);
+  assert.equal(isServerPath('/assets/logo.svg'), true);
+  for (const page of ['/', '/settings', '/definition/api', '/apiary']) assert.equal(isServerPath(page), false, page);
 });

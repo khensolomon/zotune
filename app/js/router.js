@@ -65,6 +65,15 @@ export function hashPath(hash, origin = 'https://zotune.invalid') {
 
 export const definitionPath = (word) => `/definition/${encodeURIComponent(word)}`;
 
+/**
+ * A path the server answers itself, which a click must reach as an ordinary
+ * navigation: a file of the app, or the API (a sign-in starts at
+ * /api/auth/…/start and leaves for the provider).
+ */
+export function isServerPath(pathname) {
+  return /^\/(api|assets|css|data|fonts|js)\//.test(pathname);
+}
+
 export function start(onRoute) {
   handler = onRoute;
   // Moving to #part of the page in view also fires popstate; only a change of
@@ -88,7 +97,7 @@ export function start(onRoute) {
     if (!a || a.target || a.hasAttribute('download')) return;
     const url = new URL(a.href, location.href);
     if (url.origin !== location.origin) return;
-    if (/^\/(assets|css|data|fonts|js)\//.test(url.pathname)) return;
+    if (isServerPath(url.pathname)) return;
     // A link to a part of the page in view only scrolls; nothing is rendered again.
     if (url.hash && url.pathname === location.pathname && url.search === location.search) return;
     event.preventDefault();
