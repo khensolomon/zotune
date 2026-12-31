@@ -62,7 +62,7 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Secret CLOUDFLARE_API_TOKEN is not set (see docs/releasing.md)"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Secret CLOUDFLARE_ACCOUNT_ID is not set (see docs/releasing.md)"; exit 1; }
-          if grep -q 'DATABASE-ID-NOT-SET' wrangler.toml; then echo "::error::wrangler.toml has no database_id for the zolai database yet (see docs/releasing.md, One-time setup)"; exit 1; fi
+          if grep -q 'DATABASE-ID-NOT-SET' wrangler.toml; then echo "::error::wrangler.toml has no database_id for the zotune database yet (see docs/releasing.md, One-time setup)"; exit 1; fi
       - run: npm run build:beta
       - name: Deploy
         run: npx wrangler deploy --env beta
@@ -92,7 +92,7 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Secret CLOUDFLARE_API_TOKEN is not set (see docs/releasing.md)"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Secret CLOUDFLARE_ACCOUNT_ID is not set (see docs/releasing.md)"; exit 1; }
-          if grep -q 'DATABASE-ID-NOT-SET' wrangler.toml; then echo "::error::wrangler.toml has no database_id for the zolai database yet (see docs/releasing.md, One-time setup)"; exit 1; fi
+          if grep -q 'DATABASE-ID-NOT-SET' wrangler.toml; then echo "::error::wrangler.toml has no database_id for the zotune database yet (see docs/releasing.md, One-time setup)"; exit 1; fi
       - run: npm run build
       - name: Deploy
         run: npx wrangler deploy --env live

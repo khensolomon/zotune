@@ -14,7 +14,7 @@ committed: `dist/` is ignored, and the workflow builds inside its own run.
 
 Work happens on `dev`, which is always ahead of `master`. Beta therefore
 shows what live will be. The two Workers run different code on **one**
-database (`zolai`, D1): beta never has data of its own.
+database (`zotune`, D1): beta never has data of its own.
 
 `.github/workflows/deploy.yml` tests every push and pull request, then
 deploys. `apps.yml` builds and checks the apps beside it.
@@ -73,9 +73,9 @@ Before the first live deploy:
 
 ## One-time setup
 
-1. **The database id.** `wrangler.toml` names the `zolai` database three
+1. **The database id.** `wrangler.toml` names the `zotune` database three
    times (local, beta, live) and needs its id, which is not a secret:
-   Storage & databases → D1 → zolai, or `npx wrangler d1 list`. Until it is
+   Storage & databases → D1 → zotune, or `npx wrangler d1 list`. Until it is
    written in, the deploy stops and says so.
 2. **Cloudflare API token** (My Profile → API Tokens → Create Token): start
    from the **Edit Cloudflare Workers** template and add **Account → D1 →

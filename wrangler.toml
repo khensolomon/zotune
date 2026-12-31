@@ -8,7 +8,7 @@
 # Bindings and routes are not inherited by environments, so each one declares
 # its own. Both sites use the same D1 database:
 #
-#   APP   zolai   what the app writes: members, sign-in, votes, likes,
+#   APP   zotune  what the app writes: members, sign-in, votes, likes,
 #                 suggestions (assets/db/migrations). Migrations must stay
 #                 backward compatible: beta can run newer code against the
 #                 data live reads.
@@ -40,8 +40,8 @@ ENV_NAME = "local"
 
 [[d1_databases]]
 binding = "APP"
-database_name = "zolai"
-database_id = "DATABASE-ID-NOT-SET"
+database_name = "zotune"
+database_id = "168bff44-5750-4396-9adf-b20929010cbe"
 migrations_dir = "assets/db/migrations"
 
 # ---------------------------------------------------------------- beta
@@ -63,8 +63,8 @@ run_worker_first = ["/api/*"]
 
 [[env.beta.d1_databases]]
 binding = "APP"
-database_name = "zolai"
-database_id = "DATABASE-ID-NOT-SET"
+database_name = "zotune"
+database_id = "168bff44-5750-4396-9adf-b20929010cbe"
 migrations_dir = "assets/db/migrations"
 
 # ---------------------------------------------------------------- live
@@ -84,6 +84,6 @@ run_worker_first = ["/api/*"]
 
 [[env.live.d1_databases]]
 binding = "APP"
-database_name = "zolai"
-database_id = "DATABASE-ID-NOT-SET"
+database_name = "zotune"
+database_id = "168bff44-5750-4396-9adf-b20929010cbe"
 migrations_dir = "assets/db/migrations"

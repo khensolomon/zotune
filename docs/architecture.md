@@ -232,7 +232,7 @@ Built as MyOrdbok's is, piece by piece. In place now:
   deployed from `dev` on every push, and `zotune-live` at zotune.com, deployed
   from `master`. Each serves the build and answers `/api/*` on its own
   origin, so the page needs no cross-origin requests and no second domain.
-- **One database** for both, D1 `zolai` (binding `APP`). Beta runs newer code
+- **One database** for both, D1 `zotune` (binding `APP`). Beta runs newer code
   against the data live reads, so a migration only adds; it is applied by
   hand (`assets/db/migrations/README.md`).
 - **`GET /api/health`**: the version deployed, the site and whether the
@@ -248,7 +248,7 @@ Planned pieces and what serves them:
 
 | Need | Cloudflare piece |
 | --- | --- |
-| Relational data: users, votes, proposals, review state | D1 (`zolai`) |
+| Relational data: users, votes, proposals, review state | D1 (`zotune`) |
 | Mirror of the dictionary tables per version, email attachments, exports | R2 |
 | Rate limits | Workers rate limiting bindings |
 | Contributions by email | Email Routing → Email Worker |
