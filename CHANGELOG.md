@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v26.12.31.4 — 2026-12-31
+
+- Google Analytics is gone: nothing is sent to Google, no consent card, no statistics switch in Settings or reminder in the header. The choice and the cookies it left in a browser are removed on the next visit. Privacy and Cookies say so.
+
 ### v26.12.31.3 — 2026-12-31
 
 - The site is served by a Cloudflare Worker that also answers /api (first route: /api/health), built as MyOrdbok's is. Every push to dev deploys to beta.zotune.com and master to zotune.com, two Workers on one database; the release: web commits are gone.

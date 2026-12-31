@@ -89,3 +89,11 @@ test('the security policy lets only the support forms leave the site', () => {
   const formAction = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('form-action '));
   assert.equal(formAction, "form-action 'self' https://www.paypal.com https://github.com");
 });
+
+test('nothing is sent to Google: no script, no address allowed, and its leftovers are cleared', async () => {
+  const { analyticsCookies, cookieDomains } = await import('../app/js/leftovers.js');
+  const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /google|gtag/i, 'the page and its Content Security Policy name no Google address');
+  assert.deepEqual(analyticsCookies(['_ga', '_ga_ABC123', '__cf_bm', 'theme', '_gat']), ['_ga', '_ga_ABC123']);
+  assert.deepEqual(cookieDomains('beta.zotune.com'), ['beta.zotune.com', '.beta.zotune.com', 'zotune.com', '.zotune.com', 'com', '.com']);
+});

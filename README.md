@@ -75,14 +75,6 @@ release build (which the apps also carry) and `npm run serve`
 (`scripts/app-version.mjs`). The page source therefore shows which version a
 server delivered, and Settings reads it from there.
 
-## Usage statistics
-
-Google Analytics runs only after the visitor allows it (`app/js/analytics.js`).
-With `npm run serve` the consent card and the Settings switch work as on the site,
-but nothing is sent: each event is printed in the browser console. Opening the
-page with `?analytics=send` sends events marked as debug, for GA's DebugView.
-Settings → Usage statistics has a button that shows the card again.
-
 ## Links
 
 Every screen has its own URL, for example `/definition/itna`. `/#/definition/itna`

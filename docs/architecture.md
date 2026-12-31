@@ -218,7 +218,7 @@ else.
 - Phones: the page draws under the status bar and the home indicator and keeps
   its top bar and its end clear of them (`env(safe-area-inset-*)`). Not yet run
   on a device; CI compiles both.
-- Analytics are off in the apps, as before. The service worker is web only.
+- The service worker is web only.
 - Security: the page's own Content Security Policy applies (it allows the shell's
   IPC, `ipc:` and `http://ipc.localhost`); the shell adds none of its own.
 - The desktop apps are not signed yet and do not update themselves: both need
