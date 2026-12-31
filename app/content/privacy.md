@@ -22,6 +22,8 @@ Reading and searching need no account. If you sign in, with Google, GitHub or Ap
 
 Signing in sets one cookie, `__Host-zo_session`, which keeps you signed in on this device for up to 30 days and is removed when you sign out. Zotune never sees your password.
 
+You can delete your account at any time, from the person button at the top of the page or from [Settings](/settings#account): your name, picture, email and sign-ins are removed from zotune at once. What is kept on your device (bookmarks, likes, the dictionary) stays there until you clear it.
+
 ## Usage statistics
 
 Zotune does not use Google Analytics or any other company's tracking, and nothing about your visits is sent to anyone for statistics. Until 31 December 2026 the site could send usage statistics to Google Analytics if you allowed it; that has ended, and what it left in your browser is removed the next time you open zotune.

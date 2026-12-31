@@ -15,12 +15,14 @@
  *   GET  /api/site            what the pages follow: the sign-in providers offered
  *   GET  /api/me              the member signed in, or null
  *   …    /api/auth/…          signing in and out (routes/auth.js)
+ *   POST /api/workspace/…     the member's own account (routes/workspace.js)
  */
 import pkg from '../package.json' with { type: 'json' };
 import { AppError } from '../shared/errors.js';
 import { errorResponse, json } from './lib/http.js';
 import { getSetting } from './lib/settings.js';
 import { auth, me, providersOffered } from './routes/auth.js';
+import { workspace } from './routes/workspace.js';
 
 /**
  * @typedef {import('./routes/auth.js').AuthEnv & {
@@ -61,6 +63,7 @@ async function api(request, env, url) {
     if ((await getSetting(env, 'site.readonly')) === 'on') {
       throw new AppError('forbidden', 'zotune is read-only for a while. Reading and searching work; try again later.');
     }
+    if (parts[0] === 'workspace') return workspace(request, env, parts);
   }
   if (request.method !== 'GET') throw new AppError('not_implemented', `${request.method} ${url.pathname} is not available yet`);
   if (parts.length === 1) {

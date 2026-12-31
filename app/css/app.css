@@ -975,14 +975,89 @@ a.tok-w:hover { text-decoration: underline; text-underline-offset: 3px; }
 .tool[data-state='loading'] .dot { animation: none; opacity: 0; }
 .settings h3 { margin: 6px 0 0; font-size: 14px; font-weight: 500; color: var(--body); }
 .setting { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.setting:has(.account-who), .setting:has(.account-providers) { gap: 12px; }
-.user-avatar { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.account-providers { display: flex; flex-wrap: wrap; gap: 8px; }
-.account-who { display: flex; align-items: center; gap: 12px; }
-.account-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--surface); }
-.account-name { margin: 0; color: var(--ink); font-weight: 600; }
 
 .case-g { color: var(--muted); }
+
+/* The person panel under the header's button, and the account card it
+   shares with Settings (components/you-menu.js, account-card.js). */
+.user-avatar { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.user-initial { font-weight: 600; font-size: 14px; color: var(--ink); }
+.you-menu {
+  position: fixed;
+  z-index: 70;
+  max-height: calc(100vh - 80px);
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 18px 50px -12px rgba(31, 28, 25, 0.28), 0 4px 12px -4px rgba(31, 28, 25, 0.12);
+  font-size: 14px;
+}
+.you-menu[hidden] { display: none; }
+.you-menu-body { display: grid; gap: 10px; max-height: calc(100vh - 80px); overflow-y: auto; padding: 14px; border-radius: 16px; }
+/* The arrow: a corner of the panel's own surface, turned, under the button's middle. */
+.you-menu-arrow {
+  position: absolute;
+  top: -7px;
+  right: calc(var(--arrow-right, 24px) - 7px);
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-2);
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 3px;
+  background: var(--bg);
+  transform: rotate(45deg);
+  z-index: 1;
+}
+.you-account { display: grid; gap: 10px; }
+.you-head, .you-group { display: grid; margin: 0; border-radius: 14px; background: var(--surface); overflow: hidden; }
+.you-head { padding: 16px; }
+.you-head > strong { font-size: 17px; color: var(--ink); }
+.you-head p { margin: 4px 0 14px; color: var(--body); font-size: 14px; line-height: 1.5; }
+.you-head p.you-quiet { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }
+.you-head p.you-fine { margin: 12px 0 0; }
+.you-quiet a { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-2); }
+.you-alert { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--surface); color: var(--bad); font-size: 14px; }
+.you-providers { display: grid; gap: 8px; }
+.you-also[hidden] { display: none; }
+.you-providers[hidden] { display: none; }
+.you-providers p { margin: 0; }
+.you-provider { display: block; padding: 11px 14px; border: 1px solid var(--line-2); border-radius: 12px; text-align: center; font-weight: 600; color: var(--ink); text-decoration: none; background: var(--card); }
+.you-provider:hover { border-color: var(--muted); }
+.you-provider:focus-visible, .you-signout:focus-visible, .you-delete-go:focus-visible { outline: 2px solid var(--puan); outline-offset: 2px; }
+/* Apple's own button: black on light, white on dark, its logo beside the words. */
+.you-provider.is-apple { display: flex; align-items: center; justify-content: center; gap: 8px; background: #000; border-color: #000; color: #fff; }
+.you-provider.is-apple:hover { background: #1d1d1f; border-color: #000; }
+:root[data-theme='dark'] .you-provider.is-apple { background: #fff; border-color: #fff; color: #000; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .you-provider.is-apple { background: #fff; border-color: #fff; color: #000; }
+}
+.you-who { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.you-who img, .you-face { width: 52px; height: 52px; border-radius: 50%; flex: none; object-fit: cover; }
+.you-face { display: inline-flex; align-items: center; justify-content: center; background: var(--card); color: var(--puan); font-weight: 700; font-size: 20px; }
+.you-who > div { display: grid; min-width: 0; }
+.you-who strong { font-size: 17px; color: var(--ink); overflow-wrap: anywhere; }
+.you-who span { font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.you-signout { margin-left: auto; align-self: center; flex: none; height: 34px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--card); color: var(--body); font: 500 14px var(--ui); white-space: nowrap; cursor: pointer; }
+.you-signout:hover { color: var(--ink); }
+.you-delete { margin-top: 12px; border-top: 1px solid var(--line-2); padding-top: 10px; font-size: 14px; line-height: 1.5; }
+.you-delete summary { color: var(--bad); cursor: pointer; list-style: none; }
+.you-delete summary::-webkit-details-marker { display: none; }
+.you-delete-form { display: grid; gap: 10px; margin-top: 8px; }
+.you-delete-form p { margin: 0; color: var(--muted); }
+.you-delete-form label { display: grid; gap: 6px; color: var(--ink); }
+.you-delete-form input { padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--card); color: var(--ink); font: 16px var(--ui); }
+.you-delete-go { justify-self: start; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--bad); color: #fff; font: 600 14px var(--ui); cursor: pointer; }
+.you-delete-go:disabled { opacity: 0.45; cursor: default; }
+.you-delete-result:empty { display: none; }
+.you-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 8px 6px 16px; color: var(--ink); }
+.you-row .seg { background: var(--bg); }
+.you-links a { display: block; padding: 12px 16px; color: var(--ink); text-decoration: none; }
+.you-links a + a { border-top: 1px solid var(--line); }
+.you-links a:hover { background: var(--hover); }
+/* On Settings the card sits in the page, no wider than a form. */
+.settings .you-account { width: 100%; max-width: 440px; }
 
 /* Short confirmations */
 .toast {

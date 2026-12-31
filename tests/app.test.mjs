@@ -99,19 +99,26 @@ test('nothing is sent to Google: no script, no address allowed, and its leftover
 });
 
 test('a failed sign-in is explained; a sign-in starts on this site and comes back to it', async () => {
-  const { signInError, startPath, SIGN_IN_ERRORS } = await import('../app/js/account.js');
+  const { signInError, signInHref, providerOrder, roleName, SIGN_IN_ERRORS } = await import('../app/js/account.js');
   assert.equal(signInError(null), null);
   assert.equal(signInError('cancelled'), SIGN_IN_ERRORS.cancelled);
   assert.match(signInError('not_configured', 'GOOGLE_CLIENT_SECRET'), /GOOGLE_CLIENT_SECRET is not set/);
   assert.doesNotMatch(signInError('not_configured', '<script>'), /script/);
-  assert.equal(signInError('new_code'), 'Sign-in failed (new_code).');
-  assert.equal(startPath('github', '/settings'), '/api/auth/github/start?return=%2Fsettings');
-  assert.throws(() => startPath('twitter', '/'), /Unknown sign-in provider/);
+  assert.equal(signInError('new_code'), 'The sign-in could not be completed.');
+  assert.equal(signInHref('github', '/definition/itna?x=1', 'n1'), '/api/auth/github/start?return=%2Fdefinition%2Fitna%3Fx%3D1&n=n1');
+  assert.notEqual(signInHref('google'), signInHref('google'), 'each address is new');
+  assert.throws(() => signInHref('twitter', '/'), /Unknown sign-in provider/);
+  const all = ['github', 'google', 'apple'];
+  assert.deepEqual(providerOrder(all, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)'), ['apple', 'github', 'google']);
+  assert.deepEqual(providerOrder(all, 'Mozilla/5.0 (Linux; Android 15)'), ['google', 'github', 'apple']);
+  assert.deepEqual(providerOrder(all, 'Mozilla/5.0 (X11; Linux x86_64)'), all);
+  assert.deepEqual(providerOrder(['github'], 'Macintosh'), ['github'], 'a provider not offered is not put first');
+  assert.deepEqual(['member', 'editor', 'admin', 'owner'].map(roleName), ['Member', 'Editor', 'Administrator', 'Owner']);
 });
 
 test('a click on a sign-in link or a file leaves the page; a click on a page of the app does not', async () => {
-  const { startPath } = await import('../app/js/account.js');
-  for (const p of ['github', 'google', 'apple']) assert.equal(isServerPath(new URL(startPath(p, '/settings'), 'https://zotune.com').pathname), true, p);
+  const { signInHref } = await import('../app/js/account.js');
+  for (const p of ['github', 'google', 'apple']) assert.equal(isServerPath(new URL(signInHref(p, '/settings'), 'https://zotune.com').pathname), true, p);
   assert.equal(isServerPath('/assets/logo.svg'), true);
   for (const page of ['/', '/settings', '/definition/api', '/apiary']) assert.equal(isServerPath(page), false, page);
 });
