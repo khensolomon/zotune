@@ -83,24 +83,24 @@ One Worker, `zotune`, serves the site, and one set of data stands behind it:
 names point at the same Worker; there is no second deployment and, once the API
 exists, no second database.
 
-`beta.zotune.com` has no DNS record of its own: the wildcard `*.zotune.com`
-sends it to a Cloudflare Tunnel, which answers Error 1033 whenever the server
-behind it is off. To put it on the Worker, once:
+`beta.zotune.com` is a custom domain of the Worker, set in the dashboard:
+**Workers & Pages → zotune → Domains → Add Domain**, subdomain `beta`,
+enabled for **Production**. Cloudflare then makes the DNS record
+`beta.zotune.com` (type Worker, locked: it is changed from the Domains page)
+and the certificate.
 
-1. **Workers & Pages → zotune → Settings → Domains & Routes → Add → Custom
-   domain**: `beta.zotune.com`. Cloudflare makes a record for that exact
-   name, which wins over the wildcard, and its certificate.
-2. Optional: on the same page, remove the custom domain `*.beta.zotune.com`.
-   It covers only names under beta (`x.beta.zotune.com`), never
-   `beta.zotune.com` itself, and nothing uses them.
-3. Optional: repository variable `SITE_URL` = `https://beta.zotune.com`, if
-   the bot protection on that name lets GitHub's machines read the page (see
-   step 4 of the one-time setup).
+Enabled for **Preview** instead, the record made is `*.beta.zotune.com`, which
+serves only names under beta (preview versions) and never `beta.zotune.com`
+itself. The fix is to remove the domain and add it again for Production.
+
+Optional: repository variable `SITE_URL` = `https://beta.zotune.com`, if the
+bot protection on that name lets GitHub's machines read the page (step 4 of
+the one-time setup).
 
 `zotune.com` itself is still a tunnel's hostname (its record says
 auto-managed). When the site opens to everyone: remove `zotune.com` from that
 tunnel's public hostnames in Zero Trust → Networks → Tunnels, then add it as a
-custom domain of the Worker as in step 1.
+custom domain of the Worker the same way, with the subdomain left empty.
 
 The custom domain is kept in the dashboard rather than in `wrangler.jsonc`, so
 the deploy token needs no permission on the zone.
