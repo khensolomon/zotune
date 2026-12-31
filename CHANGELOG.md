@@ -68,6 +68,11 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v26.12.31.3 — 2026-12-31
+
+- The site is served by a Cloudflare Worker that also answers /api (first route: /api/health), built as MyOrdbok's is. Every push to dev deploys to beta.zotune.com and master to zotune.com, two Workers on one database; the release: web commits are gone.
+- The service worker never answers the API from its cache; a missing file is a 404 instead of the app page.
+
 ### v26.10.18.2 — 2026-10-18
 
 - About has a "Support zotune" section with Donate with PayPal and GitHub Sponsor, set in a soft panel as an invitation rather than an advert; both open in a new tab. The links to Privacy, Terms, Cookies and Credits there are gone, since the footer has them.

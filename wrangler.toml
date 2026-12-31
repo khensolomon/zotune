@@ -1,0 +1,89 @@
+# Cloudflare Worker: serves the built app (dist/web) and the /api routes.
+#
+# Environments (each deploys as its own Worker with its own domain):
+#   (top level)   zotune-local   local development only: `npm run dev:api`
+#   beta          zotune-beta    beta.zotune.com, deployed from the dev branch
+#   live          zotune-live    zotune.com, deployed from master
+#
+# Bindings and routes are not inherited by environments, so each one declares
+# its own. Both sites use the same D1 database:
+#
+#   APP   zolai   what the app writes: members, sign-in, votes, likes,
+#                 suggestions (assets/db/migrations). Migrations must stay
+#                 backward compatible: beta can run newer code against the
+#                 data live reads.
+#
+# database_id is an identifier, not a credential. Remote access needs a
+# Cloudflare API token or login for the owning account. It is on the D1
+# page of the dashboard, and `npx wrangler d1 list` prints it.
+
+# The top level is never deployed. Its name differs from live's, so a deploy
+# without --env makes a separate, domain-less Worker instead of overwriting
+# zotune.com with local settings.
+name = "zotune-local"
+main = "worker/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./dist/web"
+binding = "ASSETS"
+# A path the build lacks goes to the Worker (worker/index.js, asset()): an app
+# page such as /definition/itna gets index.html, a missing file a 404. The
+# assets' own single-page fallback would answer a missing script with the page.
+not_found_handling = "none"
+run_worker_first = ["/api/*"]
+
+[vars]
+ENV_NAME = "local"
+
+[[d1_databases]]
+binding = "APP"
+database_name = "zolai"
+database_id = "DATABASE-ID-NOT-SET"
+migrations_dir = "assets/db/migrations"
+
+# ---------------------------------------------------------------- beta
+
+[env.beta]
+name = "zotune-beta"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "beta.zotune.com", custom_domain = true }]
+# NOINDEX keeps beta out of search results (static files get the same header
+# from _headers, written by `npm run build:beta`).
+vars = { ENV_NAME = "beta", NOINDEX = "1" }
+
+[env.beta.assets]
+directory = "./dist/web"
+binding = "ASSETS"
+not_found_handling = "none"
+run_worker_first = ["/api/*"]
+
+[[env.beta.d1_databases]]
+binding = "APP"
+database_name = "zolai"
+database_id = "DATABASE-ID-NOT-SET"
+migrations_dir = "assets/db/migrations"
+
+# ---------------------------------------------------------------- live
+
+[env.live]
+name = "zotune-live"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "zotune.com", custom_domain = true }]
+vars = { ENV_NAME = "live" }
+
+[env.live.assets]
+directory = "./dist/web"
+binding = "ASSETS"
+not_found_handling = "none"
+run_worker_first = ["/api/*"]
+
+[[env.live.d1_databases]]
+binding = "APP"
+database_name = "zolai"
+database_id = "DATABASE-ID-NOT-SET"
+migrations_dir = "assets/db/migrations"

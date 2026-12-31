@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildSite, replaceOnce, hashedPath } from '../scripts/build.mjs';
-import { readMessage, plan, stampedVersion } from '../scripts/release-plan.mjs';
 import { fromPackageVersion } from '../scripts/app-version.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -52,23 +51,14 @@ test('build rewrites fail unless they match exactly once', () => {
   assert.notEqual(hashedPath('/js/main.js', 'one'), hashedPath('/js/main.js', 'two'));
 });
 
-test('release messages name a target, and only what is set up is released', () => {
-  assert.deepEqual(readMessage('release: web'), { target: 'web', written: null });
-  assert.deepEqual(readMessage('release:web 26.10.17.3\n\nmore'), { target: 'web', written: '26.10.17.3' });
-  assert.deepEqual(readMessage('release: all v26.10.17.3'), { target: 'all', written: '26.10.17.3' });
-  assert.throws(() => readMessage('Merge pull request #5'), /Not a release/);
-  assert.throws(() => readMessage('release: phone'), /Unknown release target "phone"/);
-  assert.deepEqual(plan('web', '26.10.17.3'), { web: true, desktop: false, version: '26.10.17.3', tag: 'v26.10.17.3' });
-  assert.throws(() => plan('web', '26.10.17.3', '26.10.17.2'), /names 26\.10\.17\.2, but the stamped version is 26\.10\.17\.3/);
-  assert.throws(() => plan('desktop', '26.10.17.3'), /desktop is not set up/);
-  assert.throws(() => plan('all', '26.10.17.3'), /desktop is not set up/);
-});
-
-test('the release plan reads the version from package.json and refuses a half-stamped one', () => {
-  const version = fromPackageVersion(JSON.parse(read('package.json')).version);
-  assert.equal(stampedVersion(read), version);
-  const staleLock = (p) => (p === 'package-lock.json' ? read(p).replace(/"version": "[^"]*"/, '"version": "26.01.01+1"') : read(p));
-  assert.throws(() => stampedVersion(staleLock), /package-lock\.json is not/);
-  const staleApp = (p) => (p === 'src-tauri/tauri.conf.json' ? read(p).replace(/"versionCode": \d+/, '"versionCode": 1') : read(p));
-  assert.throws(() => stampedVersion(staleApp), /tauri\.conf\.json is not .* with store build/);
+test('the beta build asks search engines not to index it; the live build does not', async () => {
+  const out = await mkdtemp(join(tmpdir(), 'zotune-build-'));
+  try {
+    await buildSite(out, { noindex: true });
+    assert.match(await readFile(join(out, '_headers'), 'utf8'), /^\/\*\n {2}X-Robots-Tag: noindex$/m);
+    await buildSite(out);
+    assert.doesNotMatch(await readFile(join(out, '_headers'), 'utf8'), /noindex/);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
 });

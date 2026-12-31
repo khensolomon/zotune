@@ -12,6 +12,7 @@
 //   - sw.js with this build's cache name and file list.
 //   - _headers: long-lived caching for the hashed files (read by Cloudflare
 //     and Netlify; an ordinary file elsewhere).
+//     With --noindex (the beta site), X-Robots-Tag: noindex on every file.
 //   - assets/, content/, fonts/, data/ and manifest.webmanifest as they are.
 //
 // Every rewrite must match exactly once; anything else stops the build with
@@ -72,7 +73,7 @@ function outputDir(args) {
   if (i >= 0 && !args[i + 1]) throw new Error('--out needs a directory.');
   const out = resolve(i >= 0 ? args[i + 1] : join(ROOT, 'dist', 'web'));
   // The output is deleted before each build: refuse anything that holds source.
-  for (const kept of [ROOT, APP, join(ROOT, 'scripts'), join(ROOT, 'tests'), join(ROOT, 'src-tauri')]) {
+  for (const kept of [ROOT, APP, join(ROOT, 'scripts'), join(ROOT, 'tests'), join(ROOT, 'src-tauri'), join(ROOT, 'worker'), join(ROOT, 'shared')]) {
     if (out === kept || kept.startsWith(out + sep) || out.startsWith(APP + sep)) {
       throw new Error(`Refusing to build into ${out}: it would delete source files.`);
     }
@@ -80,8 +81,11 @@ function outputDir(args) {
   return out;
 }
 
-/** Builds the site into `out` and returns what was written. */
-export async function buildSite(out) {
+/**
+ * Builds the site into `out` and returns what was written.
+ * `noindex` (beta): every file is served with X-Robots-Tag: noindex.
+ */
+export async function buildSite(out, { noindex = false } = {}) {
   const files = new Map();
 
   const worker = await bundle('js/workers/data.worker.js');
@@ -133,7 +137,8 @@ export async function buildSite(out) {
 
   files.set(
     '/_headers',
-    ['/js/*', '/css/*'].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join('')
+    ['/js/*', '/css/*'].map((p) => `${p}\n  Cache-Control: public, max-age=31536000, immutable\n`).join('') +
+      (noindex ? '/*\n  X-Robots-Tag: noindex\n' : '')
   );
 
   await rm(out, { recursive: true, force: true });
@@ -148,13 +153,14 @@ export async function buildSite(out) {
 
 async function main() {
   const out = outputDir(process.argv.slice(2));
-  const { files } = await buildSite(out);
+  const noindex = process.argv.includes('--noindex');
+  const { files } = await buildSite(out, { noindex });
   const where = relative(process.cwd(), out) || '.';
   for (const f of files) {
     const size = Buffer.byteLength(await readFile(join(out, f)));
     console.log(`${(size / 1024).toFixed(1).padStart(7)} KB  ${f}`);
   }
-  console.log(`Built into ${where}`);
+  console.log(`Built into ${where}${noindex ? ' (noindex)' : ''}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

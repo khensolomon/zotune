@@ -28,7 +28,11 @@ experiments/
 # Data - keep raw data tracked, but ignore processed if large
 data/processed/
 data/vocab/
-# Node / Electron
+# Node
 node_modules/
 out/
 .wrangler/
+
+# Cloudflare (wrangler)
+.wrangler/
+.dev.vars
