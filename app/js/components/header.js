@@ -2,6 +2,7 @@
 // controls when running in the desktop app (src-tauri/bridge.js).
 
 import { h, icon, ICONS, mount } from '../dom.js';
+import * as account from '../account.js';
 import { onStatus } from '../search-client.js';
 import { outbox, onChange } from '../actions.js';
 
@@ -75,6 +76,21 @@ export function createHeader(root) {
   const status = h('a', { class: 'tool', href: '/settings#data', dataset: { state: 'loading' } }, ring, icon(ICONS.cloud), h('span', { class: 'dot' }));
   const badge = h('span', { class: 'badge', hidden: true });
   const user = h('a', { class: 'tool user', href: '/settings', 'aria-label': 'Settings (guest)', title: 'Settings' }, icon(ICONS.user), badge);
+  // The member's picture in place of the guest icon, once the site says who is signed in.
+  let memberName = null;
+  if (account.available()) {
+    account.load().then(
+      ({ member }) => {
+        if (!member) return;
+        memberName = member.name;
+        user.title = member.name;
+        if (member.avatar_url) user.firstElementChild.replaceWith(h('img', { class: 'user-avatar', src: member.avatar_url, alt: '', referrerpolicy: 'no-referrer' }));
+        refreshBadge().catch((err) => console.error(err));
+      },
+      // No API behind this page (npm run serve): Settings says so; the header stays a guest's.
+      (err) => console.warn(`zotune: ${err.message}`)
+    );
+  }
 
   const bridge = window.zotune;
   // Windows and Linux: the window has no title bar, so the page draws its
@@ -99,7 +115,8 @@ export function createHeader(root) {
     const n = (await outbox()).length;
     badge.hidden = n === 0;
     badge.textContent = n > 99 ? '99+' : String(n);
-    user.setAttribute('aria-label', n ? `You (guest), ${n} changes waiting to be sent` : 'You (guest)');
+    const who = memberName ?? 'You (guest)';
+    user.setAttribute('aria-label', n ? `${who}, ${n} changes waiting to be sent` : who);
   };
   onChange(refreshBadge);
   refreshBadge().catch((err) => console.error(err));

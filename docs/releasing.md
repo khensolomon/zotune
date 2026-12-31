@@ -97,9 +97,12 @@ Before the first live deploy:
 
 ## The database
 
-Tables are added by the files in `assets/db/migrations`, applied by hand
-because both sites read the same database
-(`assets/db/migrations/README.md`).
+Tables are added by the files in `assets/db/migrations`. A deploy never
+applies them, because both sites read the same database: **Actions →
+Database → Run workflow** lists the ones not yet applied, and applies them
+with **apply** ticked. Apply a migration before, or right after, the code
+that uses it reaches beta; until then only the features that use its tables
+fail. The same workflow gives a member a level (`docs/accounts.md`).
 
 ## The apps
 

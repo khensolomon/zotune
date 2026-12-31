@@ -16,6 +16,12 @@ The dictionary tables come from the [laisiangtho/bible](https://github.com/laisi
 
 When sending is switched on, only your answers and suggestions themselves are sent, so reviewers can check them. Until then they wait on your device; Settings shows what is waiting.
 
+## Accounts
+
+Reading and searching need no account. If you sign in, with Google, GitHub or Apple, zotune keeps what that provider says about you: your name, your picture, and your email address once the provider has verified it. The email is used only to recognise you when you sign in another way; it is not shown to other readers and not used for messages or marketing. An address Apple hides behind its relay is not kept.
+
+Signing in sets one cookie, `__Host-zo_session`, which keeps you signed in on this device for up to 30 days and is removed when you sign out. Zotune never sees your password.
+
 ## Usage statistics
 
 Zotune does not use Google Analytics or any other company's tracking, and nothing about your visits is sent to anyone for statistics. Until 31 December 2026 the site could send usage statistics to Google Analytics if you allowed it; that has ended, and what it left in your browser is removed the next time you open zotune.

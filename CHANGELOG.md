@@ -68,6 +68,12 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v26.12.31.5 — 2026-12-31
+
+- Sign in with Google, GitHub or Apple from Settings → Account, as MyOrdbok does it: one account across providers by verified email, sessions of 30 days kept only as hashes, and the levels member, editor, admin and owner. The header shows the member's picture.
+- Settings opens at once while the dictionary is still loading.
+- A Database workflow on the Actions tab applies migrations and gives a member a level, as a dry run unless apply is ticked.
+
 ### v26.12.31.4 — 2026-12-31
 
 - Google Analytics is gone: nothing is sent to Google, no consent card, no statistics switch in Settings or reminder in the header. The choice and the cookies it left in a browser are removed on the next visit. Privacy and Cookies say so.

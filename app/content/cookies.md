@@ -2,7 +2,7 @@
 
 Last updated 31 December 2026.
 
-Zotune sets no cookies of its own: none for advertising, none for statistics. It keeps a few things in your browser so it can work offline and remember your choices.
+Zotune sets no cookies for advertising or statistics. If you sign in, one cookie keeps you signed in (`__Host-zo_session`, up to 30 days, removed when you sign out), and a second lasts the few minutes a sign-in takes (`__Host-zo_oauth`). It also keeps a few things in your browser so it can work offline and remember your choices.
 
 ## Kept by zotune
 

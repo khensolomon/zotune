@@ -4,7 +4,9 @@ The tables of the `zotune` D1 database, which beta and live share
 (`wrangler.toml`). Files are applied in name order: `0001_….sql`, `0002_….sql`.
 
 Never applied by a deploy: the database serves both sites, so a migration is
-applied by hand, after a look at what it would do.
+applied on its own, after a look at what it would do. From the Actions tab:
+**Database → Run workflow**, task `migrations` (a dry run unless **apply** is
+ticked). Or from a terminal:
 
 ```sh
 npx wrangler d1 migrations list zotune --env beta --remote    # applied and pending

@@ -93,7 +93,18 @@ test('the security policy lets only the support forms leave the site', () => {
 test('nothing is sent to Google: no script, no address allowed, and its leftovers are cleared', async () => {
   const { analyticsCookies, cookieDomains } = await import('../app/js/leftovers.js');
   const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
-  assert.doesNotMatch(html, /google|gtag/i, 'the page and its Content Security Policy name no Google address');
+  assert.doesNotMatch(html, /analytics|googletagmanager|gtag/i, 'the page and its Content Security Policy name no statistics address');
   assert.deepEqual(analyticsCookies(['_ga', '_ga_ABC123', '__cf_bm', 'theme', '_gat']), ['_ga', '_ga_ABC123']);
   assert.deepEqual(cookieDomains('beta.zotune.com'), ['beta.zotune.com', '.beta.zotune.com', 'zotune.com', '.zotune.com', 'com', '.com']);
+});
+
+test('a failed sign-in is explained; a sign-in starts on this site and comes back to it', async () => {
+  const { signInError, startPath, SIGN_IN_ERRORS } = await import('../app/js/account.js');
+  assert.equal(signInError(null), null);
+  assert.equal(signInError('cancelled'), SIGN_IN_ERRORS.cancelled);
+  assert.match(signInError('not_configured', 'GOOGLE_CLIENT_SECRET'), /GOOGLE_CLIENT_SECRET is not set/);
+  assert.doesNotMatch(signInError('not_configured', '<script>'), /script/);
+  assert.equal(signInError('new_code'), 'Sign-in failed (new_code).');
+  assert.equal(startPath('github', '/settings'), '/api/auth/github/start?return=%2Fsettings');
+  assert.throws(() => startPath('twitter', '/'), /Unknown sign-in provider/);
 });

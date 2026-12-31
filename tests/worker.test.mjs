@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import worker, { asset } from '../worker/index.js';
 import { AppError } from '../shared/errors.js';
 import { errorResponse } from '../worker/lib/http.js';
+import { MIGRATION, d1, sqlite } from './helpers/d1.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -42,9 +43,9 @@ test('an unknown API route is a JSON 404, never the app page', async () => {
     assert.equal(res.status, 404, path);
     assert.equal((await res.json()).error.code, 'not_found');
   }
-  const post = await get('/api/health', env(), { method: 'POST' });
-  assert.equal(post.status, 501);
-  assert.equal((await post.json()).error.code, 'not_implemented');
+  const put = await get('/api/health', env(), { method: 'PUT' });
+  assert.equal(put.status, 501);
+  assert.equal((await put.json()).error.code, 'not_implemented');
 });
 
 test('beta tells search engines not to index the API; live does not', async () => {
@@ -111,4 +112,40 @@ test('beta and live are two Workers on one database, each on its own address', (
 
 test('the service worker never answers the API from its cache', () => {
   assert.match(read('app/sw.js'), /url\.pathname\.startsWith\('\/api\/'\)\) return;/);
+});
+
+test('writes come only from the site\'s own pages, and wait while the site is read-only', async () => {
+  const raw = sqlite(MIGRATION);
+  const e = env({ APP: d1(raw) });
+  const post = (origin) => get('/api/anything', e, { method: 'POST', headers: origin ? { origin } : {} });
+  assert.equal((await post(null)).status, 403);
+  assert.equal((await post('https://evil.test')).status, 403);
+  assert.equal((await post('https://beta.zotune.com')).status, 501, 'allowed in, and no such route yet');
+  raw.prepare("INSERT INTO settings (key, value) VALUES ('site.readonly', '\"on\"')").run();
+  const waiting = await post('https://beta.zotune.com');
+  assert.equal(waiting.status, 403);
+  assert.match((await waiting.json()).error.message, /read-only/);
+  raw.prepare("UPDATE settings SET value = '\"sometimes\"' WHERE key = 'site.readonly'").run();
+  const { mock } = await import('node:test');
+  const quiet = mock.method(console, 'error', () => {});
+  assert.equal((await post('https://beta.zotune.com')).status, 500, 'a stored value the setting does not take is an error, not the default');
+  quiet.mock.restore();
+});
+
+test('the site names the sign-in providers that are configured', async () => {
+  const e = env({ APP: d1(sqlite(MIGRATION)), GITHUB_CLIENT_ID: 'id', GITHUB_CLIENT_SECRET: 's', GOOGLE_CLIENT_ID: 'id' });
+  const res = await get('/api/site', e);
+  assert.deepEqual(await res.json(), { signin: ['github'] });
+  assert.equal(res.headers.get('cache-control'), 'public, max-age=60');
+  assert.deepEqual(await (await get('/api/me', e)).json(), { member: null });
+});
+
+test('beta and live name the same sign-in ids, and no secret is in wrangler.toml', () => {
+  const toml = read('wrangler.toml');
+  for (const id of ['GITHUB_CLIENT_ID', 'GOOGLE_CLIENT_ID', 'APPLE_SIGNIN_SERVICE_ID', 'APPLE_SIGNIN_KEY_ID', 'APPLE_TEAM_ID']) {
+    const values = [...toml.matchAll(new RegExp(`${id} = "([^"]+)"`, 'g'))].map((m) => m[1]);
+    assert.equal(values.length, 2, `${id} is set for beta and live`);
+    assert.equal(values[0], values[1], `${id} is the same on both`);
+  }
+  assert.doesNotMatch(toml, /^[^#\n]*(CLIENT_SECRET|APPLE_SIGNIN_KEY)\s*=/m);
 });

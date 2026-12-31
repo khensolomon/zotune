@@ -8,16 +8,23 @@
  *   ASSETS  the build
  *   APP     the D1 database with what the app writes; one database for both
  *           sites, so beta shows what live will
- * Variables: ENV_NAME ("local", "beta" or "live"); NOINDEX "1" on beta.
+ * Variables: ENV_NAME ("local", "beta" or "live"); NOINDEX "1" on beta; the
+ * sign-in providers' public ids, and their secrets (routes/auth.js).
+ *
+ *   GET  /api/health          the version, the site, the database
+ *   GET  /api/site            what the pages follow: the sign-in providers offered
+ *   GET  /api/me              the member signed in, or null
+ *   …    /api/auth/…          signing in and out (routes/auth.js)
  */
 import pkg from '../package.json' with { type: 'json' };
 import { AppError } from '../shared/errors.js';
 import { errorResponse, json } from './lib/http.js';
+import { getSetting } from './lib/settings.js';
+import { auth, me, providersOffered } from './routes/auth.js';
 
 /**
- * @typedef {{
+ * @typedef {import('./routes/auth.js').AuthEnv & {
  *   ASSETS: { fetch(request: Request): Promise<Response> },
- *   APP?: { prepare(sql: string): { first(): Promise<unknown> } },
  *   ENV_NAME?: string,
  *   NOINDEX?: string,
  * }} Env
@@ -47,8 +54,20 @@ async function health(env) {
  */
 async function api(request, env, url) {
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
+  if (parts[0] === 'auth') return auth(request, env, parts);
+  if (request.method === 'POST') {
+    // Writes come only from this site's own pages (sign-out checks the same itself).
+    if (request.headers.get('origin') !== url.origin) throw new AppError('forbidden', 'Access denied.');
+    if ((await getSetting(env, 'site.readonly')) === 'on') {
+      throw new AppError('forbidden', 'zotune is read-only for a while. Reading and searching work; try again later.');
+    }
+  }
   if (request.method !== 'GET') throw new AppError('not_implemented', `${request.method} ${url.pathname} is not available yet`);
-  if (parts.length === 1 && parts[0] === 'health') return health(env);
+  if (parts.length === 1) {
+    if (parts[0] === 'health') return health(env);
+    if (parts[0] === 'site') return json({ signin: await providersOffered(env) }, { cache: 60 });
+    if (parts[0] === 'me') return me(request, env);
+  }
   throw new AppError('not_found', `No API route for ${url.pathname}`);
 }
 

@@ -35,6 +35,11 @@ binding = "ASSETS"
 not_found_handling = "none"
 run_worker_first = ["/api/*"]
 
+# Sign-in (worker/routes/auth.js): the ids are public and live here; the
+# secrets do not. Beta and live keep GITHUB_CLIENT_SECRET, GOOGLE_CLIENT_SECRET
+# and APPLE_SIGNIN_KEY as Worker secrets (docs/accounts.md). Locally no
+# provider has this address registered, so no sign-in is offered unless
+# .dev.vars names ids and secrets of its own.
 [vars]
 ENV_NAME = "local"
 
@@ -53,7 +58,7 @@ preview_urls = false
 routes = [{ pattern = "beta.zotune.com", custom_domain = true }]
 # NOINDEX keeps beta out of search results (static files get the same header
 # from _headers, written by `npm run build:beta`).
-vars = { ENV_NAME = "beta", NOINDEX = "1" }
+vars = { ENV_NAME = "beta", NOINDEX = "1", GITHUB_CLIENT_ID = "Ov23lif4XGGyAJntRwmW", GOOGLE_CLIENT_ID = "730401007301-1538j1bj1es4ijnilopk9dhtifgih915.apps.googleusercontent.com", APPLE_SIGNIN_SERVICE_ID = "com.zotune.web", APPLE_SIGNIN_KEY_ID = "7CUU7YZHKF", APPLE_TEAM_ID = "AY23P8UZ8P" }
 
 [env.beta.assets]
 directory = "./dist/web"
@@ -74,7 +79,7 @@ name = "zotune-live"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "zotune.com", custom_domain = true }]
-vars = { ENV_NAME = "live" }
+vars = { ENV_NAME = "live", GITHUB_CLIENT_ID = "Ov23lif4XGGyAJntRwmW", GOOGLE_CLIENT_ID = "730401007301-1538j1bj1es4ijnilopk9dhtifgih915.apps.googleusercontent.com", APPLE_SIGNIN_SERVICE_ID = "com.zotune.web", APPLE_SIGNIN_KEY_ID = "7CUU7YZHKF", APPLE_TEAM_ID = "AY23P8UZ8P" }
 
 [env.live.assets]
 directory = "./dist/web"

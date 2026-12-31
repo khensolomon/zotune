@@ -46,7 +46,8 @@ generates them in each run. `npm run app:icons` writes the icons into them
 | `scripts/app-version.mjs`, `scripts/version.mjs` | The version's forms; stamping |
 | `worker/`, `shared/`, `wrangler.toml` | The Cloudflare Worker: serves the build and answers `/api`; code shared with the app; its beta and live settings |
 | `assets/db/migrations/` | Tables of the D1 database both sites share |
-| `.github/workflows/` | `deploy.yml`: tests on every push, `dev` to beta, `master` to live; `apps.yml`: the apps |
+| `docs/accounts.md` | Sign-in (Google, GitHub, Apple), levels, and where the secrets are kept |
+| `.github/workflows/` | `deploy.yml`: tests on every push, `dev` to beta, `master` to live; `apps.yml`: the apps; `database.yml`: migrations and levels, run by hand |
 | `tests/` | Unit tests |
 | `docs/architecture.md` | Architecture, back-end plan and open decisions |
 

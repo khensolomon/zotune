@@ -240,8 +240,11 @@ Built as MyOrdbok's is, piece by piece. In place now:
   (`shared/errors.js`); the service worker never caches `/api`.
 - Nothing runs on a self-hosted server.
 
-Next, in this order: sign-in and roles (member, editor, admin, owner); the
-workspace with its Overview and Members; votes, likes and suggestions sent to
+- **Accounts** (`docs/accounts.md`): sign-in with Google, GitHub and Apple,
+  sessions, and the levels member, editor, admin and owner.
+
+Next, in this order: the workspace with its Overview (on the site's own
+counting, nothing sent to another company) and Members; votes, likes and suggestions sent to
 the API in place of the queue kept on the device; Tools and the Run workflow.
 
 Planned pieces and what serves them:
@@ -283,7 +286,12 @@ Core scripts (Python, stdlib only, dry run by default, `--apply` to commit):
 These scripts sit next to the dataset tooling, so a contribution ends up in the
 same files that maintainers edit.
 
-## Accounts and bot protection — proposed, not implemented
+## Bot protection — proposed, not implemented
+
+Accounts are built (`docs/accounts.md`): sign-in with Google, GitHub or Apple, and
+the levels member, editor, admin and owner. They replace the levels and the
+passkey or email-link sign-in proposed below; what remains a proposal here is
+the protection of writes (device keys, Turnstile, rate limits, weighted votes).
 
 Goal: zero friction for genuine contributors; bots, spam and prompt testing filtered
 out.
