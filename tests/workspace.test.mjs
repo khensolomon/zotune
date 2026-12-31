@@ -100,7 +100,7 @@ test('settings are read and changed by admins only, checked, and take effect at 
   const s = await site(TEAM);
   assert.equal((await s.get('Edith', 'settings')).status, 403);
   const { settings } = await (await s.get('Adam', 'settings')).json();
-  assert.deepEqual(settings.map((x) => x.key).sort(), ['signin.apple', 'signup.open', 'site.readonly']);
+  assert.deepEqual(settings.map((x) => x.key).sort(), ['comments.open', 'signin.apple', 'signup.open', 'site.readonly', 'usage.city', 'usage.counting', 'usage.keep', 'usage.live', 'usage.pulse', 'usage.staff']);
   assert.equal((await s.post('Edith', 'settings', { key: 'signup.open', value: 'off' })).status, 403);
   assert.equal((await s.post('Adam', 'settings', { key: 'no.such', value: 'on' })).status, 400);
   assert.equal((await s.post('Adam', 'settings', { key: 'signup.open', value: 'maybe' })).status, 400);
@@ -122,4 +122,18 @@ test('figures, days and "ago" read the same everywhere in the workspace', () => 
   assert.equal(ago(1000, 8200e3), '2 hours ago');
   assert.equal(ago(1000, (1000 + 86400 * 9) * 1000), '9 days ago');
   assert.equal(day(Date.UTC(2026, 10, 1) / 1000), '1 Nov 2026');
+});
+
+test('the sections each level has, and the small parts the panes share', async () => {
+  const { sectionsFor, sectionFor } = await import('../app/js/workspace/sections.js');
+  assert.deepEqual(sectionsFor('member').map((s) => s.id), ['overview', 'contributions', 'ratings', 'inbox', 'offline']);
+  assert.deepEqual(sectionsFor('editor').map((s) => s.id).slice(-2), ['searches', 'comments']);
+  assert.equal(sectionsFor('owner').length, 11);
+  assert.equal(sectionFor('tools', 'editor'), 'overview');
+  assert.equal(sectionFor('tools', 'admin'), 'tools');
+  const { stateOf, toInput, fromInput } = await import('../app/js/workspace/notices.js');
+  const n = { announce_at: 50, starts_at: 100, ends_at: 200 };
+  assert.deepEqual([10, 60, 150, 200].map((now) => stateOf(n, now)), ['Scheduled', 'Announced', 'Showing', 'Over']);
+  assert.equal(fromInput(toInput(1798761600)), 1798761600);
+  assert.equal(fromInput(''), null);
 });

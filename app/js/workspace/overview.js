@@ -6,13 +6,14 @@
 //   admins     the site as deployed: version, sign-ins open, suspended
 //              members, settings changed from their defaults
 //
-// Figures come from GET /api/workspace/overview. The figures of use (the
-// site's own counting) join this board in a later step.
+// Figures come from GET /api/workspace/overview; those who see the
+// statistics get the site's own counting above them (usage.js).
 
 import { h } from '../dom.js';
 import { get } from '../api.js';
 import { roleName } from '../account.js';
 import { day, num } from './format.js';
+import { usageBoard } from './usage.js';
 
 const block = (title, ...body) => h('section', { class: 'ws-block' }, h('h2', { class: 'ws-block-title' }, title), ...body);
 const tile = (value, label, href = null) => h(href ? 'a' : 'div', { class: 'ws-tile', href }, h('b', null, value), h('span', null, label));
@@ -67,6 +68,7 @@ export async function overviewPane(me) {
       h('div', null, h('p', { class: 'ws-hero-kicker' }, 'Overview'), h('h1', { class: 'ws-hero-title' }, `Hello, ${me.name}`), h('p', { class: 'ws-hero-sub' }, roleName(data.role))),
       h('p', { class: 'ws-hero-date' }, new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
     ),
+    ...(data.insights ? usageBoard(admin) : []),
     yours(me, data),
     data.members ? members(data, admin) : null,
     admin ? site(data) : null

@@ -2,7 +2,7 @@
 
 Last updated 31 December 2026.
 
-Zotune is a Zolai–English dictionary. There is no account to create, and the dictionary works without sending anything about you.
+Zotune is a Zolai–English dictionary. Reading and searching need no account.
 
 ## On your device
 
@@ -12,9 +12,13 @@ Bookmarks, likes, your helpful and correct answers, suggestions and recent words
 
 The dictionary tables come from the [laisiangtho/bible](https://github.com/laisiangtho/bible) repository on GitHub. Your browser downloads them from `raw.githubusercontent.com`, so GitHub sees the request, as it does for any file it serves.
 
-## Answers and suggestions
+## Likes, answers and suggestions
 
-When sending is switched on, only your answers and suggestions themselves are sent, so reviewers can check them. Until then they wait on your device; Settings shows what is waiting.
+A like, your helpful and correct answers and your suggestions are kept on your device first. When you are signed in they are also sent to zotune and kept with your account, so reviewers can check suggestions and editors can see which meanings readers doubt. Signed out, they wait on your device; Settings shows what is waiting. Bookmarks and recent words never leave your device.
+
+## Comments and messages
+
+A comment you write under a word is shown to everyone with your name, until you delete it or an editor hides it. A message you send from the Contact page is read by zotune's admins; signed in, the answer is shown in your Inbox, and otherwise you may leave an email address, which is used only to answer you.
 
 ## Accounts
 
@@ -22,11 +26,19 @@ Reading and searching need no account. If you sign in, with Google, GitHub or Ap
 
 Signing in sets one cookie, `__Host-zo_session`, which keeps you signed in on this device for up to 30 days and is removed when you sign out. Zotune never sees your password.
 
-You can delete your account at any time, from the person button at the top of the page or from [Settings](/settings#account): your name, picture, email and sign-ins are removed from zotune at once. What is kept on your device (bookmarks, likes, the dictionary) stays there until you clear it.
+You can delete your account at any time, from the person button at the top of the page or from [Settings](/settings#account): your name, picture, email and sign-ins are removed from zotune at once, with your likes, answers, comments, messages and the suggestions not yet approved. An approved suggestion stays, without your name. What is kept on your device (bookmarks, likes, the dictionary) stays there until you clear it.
 
-## Usage statistics
+## Usage counts
 
-Zotune does not use Google Analytics or any other company's tracking, and nothing about your visits is sent to anyone for statistics. Until 31 December 2026 the site could send usage statistics to Google Analytics if you allowed it; that has ended, and what it left in your browser is removed the next time you open zotune.
+Zotune counts its own use, to see how the dictionary is used and what it lacks. No other company's tracking is used, and nothing is sent to anyone else.
+
+Once a day, and as plain numbers only, your browser says: how many entries were opened, how often each feature was used, how many minutes the site was in front, on how many of the last seven days it was used, the browser's language, and the errors met. While the site is open it also says, about once a minute, which kind of page is in front. Cloudflare adds the country and its estimate of the city from the request; the address itself is not kept.
+
+A word or short phrase you look up is counted with whether the dictionary had it, so editors can add what is missing. Sentences, addresses and numbers are never sent, and nothing says who looked a word up.
+
+None of this names you or your device, and none of it is tied to an account. You can turn it off under [Settings](/settings#counts), Send usage counts; what was gathered and not yet sent is then dropped. The apps count nothing.
+
+Until 31 December 2026 the site could send usage statistics to Google Analytics if you allowed it; that has ended, and what it left in your browser is removed the next time you open zotune.
 
 ## Hosting
 
@@ -34,4 +46,4 @@ The site is served by Cloudflare. Like any host, Cloudflare processes each reque
 
 ## More
 
-Cookies and other storage are listed under [Cookies](/cookies). Questions can be raised on [GitHub](https://github.com/khensolomon/zotune/issues).
+Cookies and other storage are listed under [Cookies](/cookies). Questions can be sent from the [Contact](/contact) page or raised on [GitHub](https://github.com/khensolomon/zotune/issues).

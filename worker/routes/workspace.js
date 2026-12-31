@@ -19,6 +19,11 @@ import { currentMember, endSession } from '../lib/session.js';
 import { allSettings, setSetting } from '../lib/settings.js';
 import { atLeast, seesStatistics } from '../../shared/roles.js';
 import { members } from './members.js';
+import { moderate } from './comments.js';
+import { ratings, suggestions } from './contribute.js';
+import { inbox } from './messages.js';
+import { manageNotices } from './notices.js';
+import { searches } from './searches.js';
 import pkg from '../../package.json' with { type: 'json' };
 
 /**
@@ -30,12 +35,38 @@ export async function workspace(request, env, parts) {
   const member = await currentMember(request, env);
   if (!member) throw new AppError('unauthorized', 'Sign in to open the workspace.');
   const [, what, id] = parts;
-  if (request.method === 'GET' && what === 'summary' && parts.length === 2) return json({ role: member.role, insights: seesStatistics(member) });
+  if (request.method === 'GET' && what === 'summary' && parts.length === 2) return summary(env, member);
+  if (what === 'suggestions') return suggestions(request, env, member, parts.slice(2));
+  if (request.method === 'GET' && what === 'ratings' && parts.length === 2) return ratings(request, env, member);
+  if (what === 'searches' && parts.length <= 3) return searches(request, env, member, id);
+  if (what === 'comments' && parts.length <= 3) return moderate(request, env, member, id);
+  if (what === 'messages') return inbox(request, env, member, parts.slice(2));
+  if (what === 'notices') return manageNotices(request, env, member, parts.slice(2));
   if (request.method === 'GET' && what === 'overview' && parts.length === 2) return overview(env, member);
   if (what === 'settings' && parts.length === 2) return settings(request, env, member);
   if (what === 'members' && parts.length <= 3) return members(request, env, member, id);
   if (request.method === 'POST' && what === 'account' && id === 'delete' && parts.length === 3) return deleteAccount(request, env, member);
   throw new AppError('not_found', `No API route for ${request.method} ${new URL(request.url).pathname}`);
+}
+
+/**
+ * What the rail's badges show: the member's own answers not yet seen and
+ * suggestions waiting; for editors every suggestion waiting; for admins the
+ * Inbox's unread.
+ * @param {import('./auth.js').AuthEnv} env
+ * @param {import('../lib/session.js').Member} member
+ */
+async function summary(env, member) {
+  const db = env.APP;
+  const editor = atLeast(member.role, 'editor');
+  const admin = atLeast(member.role, 'admin');
+  const n = async (/** @type {string} */ sql, /** @type {unknown[]} */ ...binds) => Number((await db.prepare(sql).bind(...binds).first())?.n ?? 0);
+  const [answers, waiting, unread] = await Promise.all([
+    n('SELECT count(*) AS n FROM messages WHERE user_id = ?1 AND answer IS NOT NULL AND seen_at IS NULL', member.id),
+    editor ? n("SELECT count(*) AS n FROM suggestions WHERE status = 'pending'") : n("SELECT count(*) AS n FROM suggestions WHERE status = 'pending' AND user_id = ?1", member.id),
+    admin ? n("SELECT count(*) AS n FROM messages WHERE status = 'new'") : 0
+  ]);
+  return json({ role: member.role, insights: seesStatistics(member), answers, waiting, unread });
 }
 
 /**
@@ -128,6 +159,17 @@ async function deleteAccount(request, env, member) {
     db.prepare('UPDATE role_grants SET granted_by = 0 WHERE granted_by = ?1').bind(id),
     db.prepare('DELETE FROM role_grants WHERE user_id = ?1').bind(id),
     db.prepare('UPDATE settings SET updated_by = 0 WHERE updated_by = ?1').bind(id),
+    // What they gave goes with them; what was reviewed stays for the dictionary's history, as Former member's.
+    db.prepare('DELETE FROM likes WHERE user_id = ?1').bind(id),
+    db.prepare('DELETE FROM sense_votes WHERE user_id = ?1').bind(id),
+    db.prepare("DELETE FROM suggestions WHERE user_id = ?1 AND status IN ('pending', 'withdrawn', 'rejected')").bind(id),
+    db.prepare('UPDATE suggestions SET user_id = 0 WHERE user_id = ?1').bind(id),
+    db.prepare('UPDATE suggestions SET reviewed_by = 0 WHERE reviewed_by = ?1').bind(id),
+    db.prepare('DELETE FROM comments WHERE user_id = ?1').bind(id),
+    db.prepare('DELETE FROM messages WHERE user_id = ?1').bind(id),
+    db.prepare('UPDATE messages SET answered_by = 0 WHERE answered_by = ?1').bind(id),
+    db.prepare('UPDATE search_marks SET marked_by = 0 WHERE marked_by = ?1').bind(id),
+    db.prepare('UPDATE notices SET updated_by = 0 WHERE updated_by = ?1').bind(id),
     db.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(id),
     db.prepare('DELETE FROM identities WHERE user_id = ?1').bind(id),
     db.prepare('DELETE FROM users WHERE id = ?1').bind(id)

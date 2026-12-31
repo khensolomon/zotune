@@ -68,7 +68,8 @@ Routes are real paths handled by the History API:
 | `/definition/{word}` | Definition of a word (`{word}` is URL-encoded) |
 | `/about` | About |
 | `/settings` | Appearance, bookmarks and likes, the dictionary on this device, suggestions and pending changes (`/me` leads here) |
-| `/workspace` | Overview, Members and Settings for signed-in members (`docs/workspace.md`) |
+| `/workspace` | The workspace for signed-in members (`docs/workspace.md`) |
+| `/contact` | The form that writes to the team |
 | `/workspace/entry/{id}` | Proposal editor for one entry |
 
 - Web: a path that is not a file gets `index.html`. On Cloudflare the Worker
@@ -244,14 +245,11 @@ Built as MyOrdbok's is, piece by piece. In place now:
 - **Accounts** (`docs/accounts.md`): sign-in with Google, GitHub and Apple,
   sessions, and the levels member, editor, admin and owner.
 
-- **Workspace** (`docs/workspace.md`): `/workspace` with Overview, Members
-  and Settings.
+- **Workspace** (`docs/workspace.md`): Overview, Contributions, Ratings,
+  Inbox, Offline copy, Searches, Comments, Members, Notices, Settings, Tools.
+- **Counting use** (`docs/usage.md`): the site's own, in Analytics Engine and D1.
 
-Next, in this order: the site's own counting for the Overview (nothing sent
-to another company); votes, likes and suggestions sent to the API in place
-of the queue kept on the device, with Contributions, Ratings and review;
-Searches; Comments; Inbox and Notices; Tools and the Run workflow; the
-offline copy.
+Next: linking the apps to an account; rate limits on the public routes.
 
 Planned pieces and what serves them:
 

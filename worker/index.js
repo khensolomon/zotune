@@ -14,14 +14,28 @@
  *   GET  /api/health          the version, the site, the database
  *   GET  /api/site            what the pages follow: the sign-in providers offered
  *   GET  /api/me              the member signed in, or null
+ *   POST /api/searches        a word looked up, and whether it was found (routes/searches.js)
+ *   POST /api/contribute      likes, answers on meanings, suggestions (routes/contribute.js)
+ *   …    /api/comments…       comments on an entry (routes/comments.js)
+ *   …    /api/messages…       the contact form and a member's own messages (routes/messages.js)
+ *   GET  /api/notices         the notices in effect (routes/notices.js)
+ *   POST /api/ping, /api/pulse; GET /api/counts[/live]; POST /api/counts/rollup
+ *                             the site's count of its own use (routes/counting.js)
  *   …    /api/auth/…          signing in and out (routes/auth.js)
  *   …    /api/workspace/…     the workspace, and the member's own account (routes/workspace.js)
  */
 import pkg from '../package.json' with { type: 'json' };
 import { AppError } from '../shared/errors.js';
 import { errorResponse, json } from './lib/http.js';
-import { getSetting } from './lib/settings.js';
+import { getSetting, getSettings } from './lib/settings.js';
 import { auth, me, providersOffered } from './routes/auth.js';
+import { live, ping, pulse, rollupNow, stats } from './routes/counting.js';
+import { rollup } from './lib/usage-rollup.js';
+import { comments } from './routes/comments.js';
+import { contribute } from './routes/contribute.js';
+import { messages } from './routes/messages.js';
+import { notices } from './routes/notices.js';
+import { searched } from './routes/searches.js';
 import { workspace } from './routes/workspace.js';
 
 /**
@@ -49,6 +63,19 @@ async function health(env) {
   }
 }
 
+/** The version as the pages show it: 26.12.31.8. */
+const VERSION = pkg.version.replace('+', '.');
+
+/**
+ * GET /api/site: what the pages follow. The sign-in providers offered, and
+ * whether and how the site counts its use (routes/counting.js).
+ * @param {Env} env
+ */
+async function site(env) {
+  const [signin, set] = await Promise.all([providersOffered(env), getSettings(env, /** @type {const} */ (['usage.counting', 'usage.live', 'usage.pulse']))]);
+  return json({ signin, usage: { counting: set['usage.counting'], live: set['usage.live'], pulse: set['usage.pulse'] } }, { cache: 60 });
+}
+
 /**
  * @param {Request} request
  * @param {Env} env
@@ -61,18 +88,31 @@ async function api(request, env, url) {
     // Writes come only from this site's own pages (sign-out checks the same itself).
     if (request.headers.get('origin') !== url.origin) throw new AppError('forbidden', 'Access denied.');
     // Read-only (setting site.readonly): every write waits, but changing that setting.
+    // The counts are not the database's: a ping or pulse goes to Analytics Engine.
+    if (parts.length === 1 && parts[0] === 'ping') return ping(request, env, VERSION);
+    if (parts.length === 1 && parts[0] === 'pulse') return pulse(request, env, VERSION);
     const settingsWrite = parts[0] === 'workspace' && parts[1] === 'settings';
     if (!settingsWrite && (await getSetting(env, 'site.readonly')) === 'on') {
       throw new AppError('forbidden', 'zotune is read-only for a while. Reading and searching work; try again later.');
     }
     if (parts[0] === 'workspace') return workspace(request, env, parts);
+    if (parts[0] === 'counts' && parts[1] === 'rollup' && parts.length === 2) return rollupNow(request, env);
+    if (parts[0] === 'searches' && parts.length === 1) return searched(request, env);
+    if (parts[0] === 'contribute' && parts.length === 1) return contribute(request, env);
+    if (parts[0] === 'comments') return comments(request, env, parts.slice(1));
+    if (parts[0] === 'messages') return messages(request, env, parts.slice(1));
   }
   if (request.method !== 'GET') throw new AppError('not_implemented', `${request.method} ${url.pathname} is not available yet`);
   if (parts.length === 1) {
     if (parts[0] === 'health') return health(env);
-    if (parts[0] === 'site') return json({ signin: await providersOffered(env) }, { cache: 60 });
+    if (parts[0] === 'site') return site(env);
+    if (parts[0] === 'counts') return stats(request, env);
+    if (parts[0] === 'comments') return comments(request, env, []);
+    if (parts[0] === 'messages') return messages(request, env, []);
+    if (parts[0] === 'notices') return notices(request, env);
     if (parts[0] === 'me') return me(request, env);
   }
+  if (parts[0] === 'counts' && parts[1] === 'live' && parts.length === 2) return live(request, env);
   if (parts[0] === 'workspace') return workspace(request, env, parts);
   throw new AppError('not_found', `No API route for ${url.pathname}`);
 }
@@ -98,6 +138,16 @@ export async function asset(request, env) {
 }
 
 export default {
+  /**
+   * The hourly rollup of the day's usage totals (wrangler.toml, triggers); a
+   * failure is logged and kept in usage_rollups for the Overview.
+   * @param {{ cron: string }} event
+   * @param {Env} env
+   * @param {{ waitUntil(p: Promise<unknown>): void }} ctx
+   */
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(rollup(env).catch((err) => console.error(JSON.stringify({ event: 'rollup_failed', cron: event.cron, error: String(err) }))));
+  },
   /**
    * @param {Request} request
    * @param {Env} env

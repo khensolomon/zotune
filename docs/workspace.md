@@ -6,9 +6,17 @@ the level again on every request, read from the database each time.
 
 | Section | Address | For | Shows |
 |---|---|---|---|
-| Overview | `/workspace` | Every member | The member's own account; members by level for editors and above; the site as deployed for admins |
-| Members | `/workspace?s=members` | Admin, owner | Everyone signed up: search, filter by level or suspended, one member with sign-ins and level history, CSV |
-| Settings | `/workspace?s=settings` | Admin, owner | The site's switches, each in effect as soon as it is chosen |
+| Overview | `/workspace` | Every member | The member's own account; the site's use and members by level for those who see the statistics; the site as deployed for admins |
+| Contributions | `?s=contributions` | Every member | Suggestions: a member's own, to withdraw; everyone's for editors, to approve or reject |
+| Ratings | `?s=ratings` | Every member | The member's likes and answers; for editors the site's most liked and most doubted meanings |
+| Inbox | `?s=inbox` | Every member | Messages to the team and the answers; for admins what the contact form sent |
+| Offline copy | `?s=offline` | Every member | The dictionary on this device, and the downloads |
+| Searches | `?s=searches` | Editor and above | Words looked up, found or not, with labels: to add, misspelling, noise |
+| Comments | `?s=comments` | Editor and above | Every comment, to hide or show again |
+| Members | `?s=members` | Admin, owner | Everyone signed up: search, levels, suspending, CSV |
+| Notices | `?s=notices` | Admin, owner | Bars shown on every page, scheduled |
+| Settings | `?s=settings` | Admin, owner | The site's switches, each in effect as soon as it is chosen |
+| Tools | `?s=tools` | Admin, owner | Totals now, export of approved suggestions, old search counts, the workflows on GitHub |
 
 Signed out, the page shows the sign-in card and returns to `/workspace`.
 
@@ -32,35 +40,62 @@ The first owner is made from the command line (`docs/accounts.md`).
 | `site.readonly` | `off`, `on` | `off` |
 | `signup.open` | `on`, `off` | `on` |
 | `signin.apple` | `on`, `existing`, `off` | `on` |
+| `comments.open` | `on`, `off` | `on` |
+| `usage.*` | see `docs/usage.md` | |
 
 The keys, defaults and checks are in `worker/lib/settings.js`. Read-only
-pauses every write except the setting that ends it. Beta and live share one
-database, so a setting holds on both.
+pauses every write except the setting that ends it and the counting, which
+is not the database's. Beta and live share one database, so a setting holds
+on both.
+
+## What members give
+
+Likes, answers on meanings and suggestions are applied on the device first
+and kept in its outbox (`app/js/actions.js`). Signed in on the website, the
+outbox is sent to `POST /api/contribute`, a batch at a time; what the server
+refuses stays in the outbox with the reason (Settings › Waiting to be sent).
+Signed out, and in the apps, everything waits. Bookmarks never leave the
+device.
+
+A suggestion is `pending` until an editor approves or rejects it, or its
+author withdraws it. An editor's own is approved as it arrives. Nothing
+writes to the dictionary: approved suggestions are downloaded from Tools and
+then marked `exported`.
 
 ## API
 
 | Route | For | Does |
 |---|---|---|
-| `GET /api/workspace/summary` | Member | `{ role, insights }` |
+| `GET /api/workspace/summary` | Member | Level, and the counts behind the rail's badges |
 | `GET /api/workspace/overview` | Member | The Overview's figures, by level |
-| `GET /api/workspace/members?q=&role=&status=&order=&offset=&format=csv` | Admin | The list, 100 a page, with counts |
-| `GET /api/workspace/members/{id}` | Admin | One member with level history |
-| `POST /api/workspace/members/{id}` | Admin | `{ role }`, `{ status }` or `{ insights }` |
-| `GET /api/workspace/settings` | Admin | Every setting with its value |
-| `POST /api/workspace/settings` | Admin | `{ key, value }` |
-| `POST /api/workspace/account/delete` | Member | Deletes the member's own account |
+| `GET /api/counts`, `/api/counts/live`; `POST /api/counts/rollup` | Statistics; admin | The site's use (`docs/usage.md`) |
+| `POST /api/contribute` | Member | `{ items: [{ type, payload }] }`: like, vote, proposal |
+| `GET /api/workspace/suggestions`, `POST …/{id}/review`, `…/{id}/withdraw`, `…/exported` | Member; editor; author; admin | Suggestions |
+| `GET /api/workspace/ratings?scope=mine\|site` | Member; editor | Likes and answers |
+| `POST /api/searches`; `GET /api/workspace/searches`, `POST …/mark`, `…/prune` | Anyone; editor; admin | Searches |
+| `GET\|POST /api/comments…`; `GET\|POST /api/workspace/comments…` | Anyone, member; editor | Comments |
+| `GET\|POST /api/messages…`; `GET\|POST /api/workspace/messages…` | Anyone, member; admin | The contact form and the Inbox |
+| `GET /api/notices`; `GET\|POST /api/workspace/notices…` | Anyone; admin | Notices |
+| `GET\|POST /api/workspace/members…` | Admin | Members |
+| `GET\|POST /api/workspace/settings` | Admin | Settings |
+| `POST /api/workspace/account/delete` | Member | Deletes the member's own account, with what they gave |
+
+Each route file's head lists its requests in full.
 
 ## Code
 
 | Part | Path |
 |---|---|
 | Page, rail and sections | `app/js/views/workspace.js` |
-| Panes | `app/js/workspace/overview.js`, `members.js`, `settings.js` |
-| Routes | `worker/routes/workspace.js`, `worker/routes/members.js` |
-| Tests | `tests/workspace.test.mjs` |
+| Panes | `app/js/workspace/*.js` |
+| Comments under an entry; notice bars; contact page | `app/js/components/comments.js`, `app/js/notices.js`, `app/js/views/contact.js` |
+| Routes | `worker/routes/*.js` |
+| Tables | `assets/db/migrations/0003_workspace.sql` |
+| Tests | `tests/workspace.test.mjs`, `tests/community.test.mjs`, `tests/counting.test.mjs` |
 
 ## Not built yet
 
-Counting of visits and searches for the Overview; Contributions, Ratings and
-suggestion review; Searches; Comments; Inbox and Notices; Tools; the offline
-copy.
+- Linking the apps to an account, so they send and count too.
+- Like counts and others' answers shown on an entry; a member's likes brought to a new device.
+- Rate limits on the public routes (MyOrdbok's `worker/lib/guard.js`).
+- Sponsors.

@@ -8,6 +8,8 @@ import { fitGloss } from '../gloss.js';
 import { slug } from '../markdown.js';
 import * as actions from '../actions.js';
 import { rememberWord, recentWords } from '../recent.js';
+import { looked } from '../searched.js';
+import { commentsBlock } from '../components/comments.js';
 
 const MAX_VERSES = 6;
 const MORE_STEP = 10;
@@ -364,7 +366,7 @@ function iconToggle(kind, entry, on) {
   return btn;
 }
 
-function feedback(sense, votes) {
+function feedback(sense, votes, about) {
   const thanks = h('span', { class: 'thanks', role: 'status' });
   const group = (kind, question, choices) => {
     const buttons = choices.map(([value, label, glyph]) => {
@@ -375,7 +377,7 @@ function feedback(sense, votes) {
         label
       );
       b.addEventListener('click', async () => {
-        const next = await actions.vote(kind, sense.id, value);
+        const next = await actions.vote(kind, sense.id, value, about);
         for (const other of buttons) other.setAttribute('aria-pressed', String(other === b && next === value));
         thanks.textContent = next ? 'Thank you' : '';
       });
@@ -506,7 +508,7 @@ function nearWords(relations) {
   );
 }
 
-function senseBlock(sense, n, votes, shown) {
+function senseBlock(sense, n, votes, shown, about) {
   const gloss = sense.terms.length ? sense.terms.join(', ') : null;
   const tags = [...sense.fields, ...sense.categories];
   return h(
@@ -541,7 +543,7 @@ function senseBlock(sense, n, votes, shown) {
         'div',
         { class: 'sense-foot' },
         h('div', { class: 'foot-head' }, h('span', { class: 'foot-title' }, 'Check this meaning'), h('span', { class: 'status', dataset: { status: sense.statusName } }, capital(sense.statusName))),
-        feedback(sense, votes)
+        feedback(sense, votes, about)
       )
     )
   );
@@ -825,7 +827,7 @@ async function showEntry(root, entry, query) {
                 build.kind === 'analysis' ? h('p', { class: 'build-note' }, 'Worked out from the parts; not checked by a speaker.') : null
               )
             : null,
-          groups.map((g) => h('section', { class: 'pos', id: posId(g.type) }, h('h2', null, g.type), g.senses.map((s, i) => senseBlock(s, i + 1, votes, shownKinds)))),
+          groups.map((g) => h('section', { class: 'pos', id: posId(g.type) }, h('h2', null, g.type), g.senses.map((s, i) => senseBlock(s, i + 1, votes, shownKinds, { entryId: entry.id, word: entry.word })))),
           examplesMissing ? h('p', { class: 'meta-line' }, 'Example sentences are not on this device yet. ', h('a', { href: '/settings#data' }, 'Get them in Settings')) : null,
           familyBlock(`Words built on ${entry.word}`, entry.builtOn),
           familyBlock(`Words and phrases with ${entry.word}`, entry.usedIn)
@@ -836,6 +838,8 @@ async function showEntry(root, entry, query) {
   );
   const article = root.querySelector('article.entry');
   const aside = root.querySelector('aside.aside');
+  // The site's comments; the apps have no API to ask (account.js).
+  if (!window.zotune) article.append(commentsBlock(entry));
   return fitAside(article, aside);
 }
 
@@ -851,6 +855,7 @@ export default {
     mount(root, h('div', { class: 'page' }, loadingNote()));
     const q = classify(word);
     const entry = q.clean ? await data.resolve(q.clean) : null;
+    if (q.clean) looked(q, Boolean(entry));
     if (!entry) {
       await answer(root, q);
       return null;

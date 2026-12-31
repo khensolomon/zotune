@@ -21,7 +21,15 @@ export const SETTINGS = {
     fallback: 'on',
     valid: (v) => v === 'on' || v === 'existing' || v === 'off',
     about: 'Sign in with Apple: on; existing (members who already sign in with Apple still do; no new Apple accounts or links); off (not offered).'
-  }
+  },
+  'comments.open': { fallback: 'on', valid: onOff, about: 'Whether members may write new comments. Those written stay.' },
+  // The site's count of its own use (routes/counting.js, docs/usage.md).
+  'usage.counting': { fallback: 'on', valid: onOff, about: 'Counting use: off keeps nothing, and the pages stop sending.' },
+  'usage.live': { fallback: 'on', valid: onOff, about: 'The pulse behind "reading now": off sends none; the daily counts go on.' },
+  'usage.pulse': { fallback: 60, valid: (v) => v === 30 || v === 60 || v === 120, about: 'Seconds between pulses: 30, 60 or 120.' },
+  'usage.staff': { fallback: 'skipped', valid: (v) => v === 'skipped' || v === 'counted', about: 'Whether signed-in admins and owners are counted.' },
+  'usage.city': { fallback: 'on', valid: onOff, about: 'Whether the city Cloudflare estimates is counted with the country.' },
+  'usage.keep': { fallback: 'forever', valid: (v) => v === 'forever' || v === '2y' || v === '1y', about: 'How long the daily totals stay: forever, 2y or 1y.' }
 };
 
 /**
@@ -73,4 +81,36 @@ export async function setSetting(env, key, value, by) {
   )
     .bind(key, JSON.stringify(value), by)
     .run();
+}
+
+/**
+ * Several settings in one read.
+ * @template {string} K
+ * @param {{ APP: D1Database }} env
+ * @param {readonly K[]} keys
+ * @returns {Promise<Record<K, any>>}
+ */
+export async function getSettings(env, keys) {
+  for (const key of keys) if (!Object.hasOwn(SETTINGS, key)) throw new AppError('internal', `Unknown setting: ${key}`);
+  const { results } = await env.APP.prepare(`SELECT key, value FROM settings WHERE key IN (${keys.map((_, i) => `?${i + 1}`).join(', ')})`)
+    .bind(...keys)
+    .all();
+  const stored = new Map(results.map((r) => [String(r.key), String(r.value)]));
+  const out = /** @type {Record<K, any>} */ ({});
+  for (const key of keys) {
+    const known = SETTINGS[key];
+    if (!stored.has(key)) {
+      out[key] = known.fallback;
+      continue;
+    }
+    let value;
+    try {
+      value = JSON.parse(/** @type {string} */ (stored.get(key)));
+    } catch {
+      throw new AppError('internal', `Setting ${key} is stored as something that is not JSON`);
+    }
+    if (!known.valid(value)) throw new AppError('internal', `Setting ${key} is stored with a value it does not take: ${stored.get(key)}`);
+    out[key] = value;
+  }
+  return out;
 }

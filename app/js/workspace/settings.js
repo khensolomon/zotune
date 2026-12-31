@@ -40,6 +40,21 @@ export const GROUPS = Object.freeze([
         ]
       }
     }
+  ],
+  [
+    'Comments',
+    { 'comments.open': { title: 'New comments', about: 'Whether members may write new comments. Those written stay.', choices: [['on', 'Open'], ['off', 'Closed']] } }
+  ],
+  [
+    'Counting use',
+    {
+      'usage.counting': { title: 'Counting', about: 'Off: the site keeps nothing, and the pages stop sending.' },
+      'usage.live': { title: 'Reading now', about: 'The pulse behind “reading now”. Off: none are sent; the daily counts go on.' },
+      'usage.pulse': { title: 'Seconds between pulses', about: 'Fewer pulses, fewer writes; “reading now” follows more slowly.', choices: [[30, '30'], [60, '60'], [120, '120']] },
+      'usage.staff': { title: 'Admins and owners', about: 'Whether signed-in admins’ and owners’ own devices are counted.', choices: [['skipped', 'Skipped'], ['counted', 'Counted']] },
+      'usage.city': { title: 'Cities', about: 'The city Cloudflare estimates, with the country. Off: the country only.' },
+      'usage.keep': { title: 'Daily totals kept', about: 'Older totals are removed by the hourly rollup.', choices: [['forever', 'Forever'], ['2y', '2 years'], ['1y', '1 year']] }
+    }
   ]
 ]);
 
