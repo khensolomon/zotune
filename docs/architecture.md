@@ -40,6 +40,10 @@ app/                    the SPA (runs as-is in development; bundled for release)
   data/source.json      which version of the dictionary tables to read
   data/books.json       Bible book names for verse references
   sw.js                 service worker (web only)
+worker/                 the Cloudflare Worker: serves the build, answers /api
+shared/                 code the app and the Worker both use (errors)
+assets/db/migrations/   tables of the D1 database, applied by hand
+wrangler.toml           the Worker's three environments: local, beta, live
 src-tauri/              the apps' shell (Rust): window, links, bridge.js
 assets/icons/           sources of the apps' icons (assets/icons/README.md)
 scripts/serve.mjs       development server with SPA fallback (--dist serves the build)
@@ -66,10 +70,10 @@ Routes are real paths handled by the History API:
 | `/settings` | Appearance, bookmarks and likes, the dictionary on this device, suggestions and pending changes (`/me` and `/workspace` lead here) |
 | `/workspace/entry/{id}` | Proposal editor for one entry |
 
-- Web: the host serves `index.html` for any path that is not a file. On
-  Cloudflare, `wrangler.jsonc` sets this (`not_found_handling:
-  "single-page-application"`); without it a Worker answers `/definition/itna`
-  with 404 while `/` still works. `scripts/serve.mjs` does the same locally.
+- Web: a path that is not a file gets `index.html`. On Cloudflare the Worker
+  does this (`worker/index.js`, `asset()`): an app page gets the page, a
+  missing file a 404, so a page open across a release is never handed the
+  page in place of a script. `scripts/serve.mjs` serves the page locally.
 - Hash form: `/#/definition/itna` is rewritten to `/definition/itna` before the
   first render, and again when such a hash is typed later, so both forms always
   open the same page, even on a host without the fallback. A hash without the
@@ -214,33 +218,46 @@ else.
 - Phones: the page draws under the status bar and the home indicator and keeps
   its top bar and its end clear of them (`env(safe-area-inset-*)`). Not yet run
   on a device; CI compiles both.
-- Analytics are off in the apps, as before. The service worker is web only.
+- The service worker is web only.
 - Security: the page's own Content Security Policy applies (it allows the shell's
   IPC, `ipc:` and `http://ipc.localhost`); the shell adds none of its own.
 - The desktop apps are not signed yet and do not update themselves: both need
   keys (open decision 4). Tauri's updater can be added then, as Lai Siangtho has it.
 
-## Back end (Cloudflare) — proposed, not implemented
+## Back end (Cloudflare)
+
+Built as MyOrdbok's is, piece by piece. In place now:
+
+- **One Worker per site** (`wrangler.toml`): `zotune-beta` at beta.zotune.com,
+  deployed from `dev` on every push, and `zotune-live` at zotune.com, deployed
+  from `master`. Each serves the build and answers `/api/*` on its own
+  origin, so the page needs no cross-origin requests and no second domain.
+- **One database** for both, D1 `zotune` (binding `APP`). Beta runs newer code
+  against the data live reads, so a migration only adds; it is applied by
+  hand (`assets/db/migrations/README.md`).
+- **`GET /api/health`**: the version deployed, the site and whether the
+  database answers. Every error leaves as JSON with a stable code
+  (`shared/errors.js`); the service worker never caches `/api`.
+- Nothing runs on a self-hosted server.
+
+- **Accounts** (`docs/accounts.md`): sign-in with Google, GitHub and Apple,
+  sessions, and the levels member, editor, admin and owner.
+
+Next, in this order: the workspace with its Overview (on the site's own
+counting, nothing sent to another company) and Members; votes, likes and suggestions sent to
+the API in place of the queue kept on the device; Tools and the Run workflow.
+
+Planned pieces and what serves them:
 
 | Need | Cloudflare piece |
 | --- | --- |
-| Host the web app | Pages (zotune.com) |
-| API (votes, likes, proposals, auth) | Workers (`api.zotune.com`) |
-| Relational data: users, votes, proposals, review state | D1 |
+| Relational data: users, votes, proposals, review state | D1 (`zotune`) |
 | Mirror of the dictionary tables per version, email attachments, exports | R2 |
-| Rate-limit counters, feature flags | KV, or Durable Objects where counts must be exact |
-| Bot check without puzzles | Turnstile (invisible / managed) |
+| Rate limits | Workers rate limiting bindings |
 | Contributions by email | Email Routing → Email Worker |
-| Slow jobs (validation, notifications) | Queues |
 
-The public dictionary stays static: a reader never needs the API. The API is only for
-writing (votes, likes, proposals) and for the workspace.
-
-Decision (December 2026): one Worker and one set of data. `beta.zotune.com` is
-the same Worker as `zotune.com` will be, on the same D1 database and R2 bucket,
-not a copy with its own. Nothing runs on a self-hosted server; the Cloudflare
-Tunnel that served `beta.zotune.com` is retired (docs/releasing.md, "The
-addresses").
+The public dictionary stays static: a reader never needs the API. The API is
+only for writing (votes, likes, proposals), for sign-in and for the workspace.
 
 ## Contributions
 
@@ -269,7 +286,12 @@ Core scripts (Python, stdlib only, dry run by default, `--apply` to commit):
 These scripts sit next to the dataset tooling, so a contribution ends up in the
 same files that maintainers edit.
 
-## Accounts and bot protection — proposed, not implemented
+## Bot protection — proposed, not implemented
+
+Accounts are built (`docs/accounts.md`): sign-in with Google, GitHub or Apple, and
+the levels member, editor, admin and owner. They replace the levels and the
+passkey or email-link sign-in proposed below; what remains a proposal here is
+the protection of writes (device keys, Turnstile, rate limits, weighted votes).
 
 Goal: zero friction for genuine contributors; bots, spam and prompt testing filtered
 out.

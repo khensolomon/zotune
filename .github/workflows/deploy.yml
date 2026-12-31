@@ -1,0 +1,101 @@
+# Test every push and pull request; deploy from the two long-lived branches.
+#
+#   dev     → beta.zotune.com   (every push)
+#   master  → zotune.com        (only once repository variable LIVE_ENABLED is "true")
+#
+# Database migrations are never applied here: the D1 database is shared by
+# beta and live, so they are applied by hand (assets/db/migrations/README.md).
+# One-time setup: docs/releasing.md.
+
+name: Test and deploy
+
+on:
+  push:
+    branches: [dev, master]
+  pull_request:
+    branches: [dev, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to dev (or a pull request) cancels the run it supersedes;
+# a push to master, the live release, is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/dev' }}
+
+jobs:
+  test:
+    name: Test and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Unit tests, including one that builds the site and checks it.
+      - run: npm test
+      - run: npm run build
+
+  beta:
+    name: Deploy beta
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    environment:
+      name: beta
+      url: https://beta.zotune.com
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the deploy settings
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Secret CLOUDFLARE_API_TOKEN is not set (see docs/releasing.md)"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Secret CLOUDFLARE_ACCOUNT_ID is not set (see docs/releasing.md)"; exit 1; }
+          if grep -q 'DATABASE-ID-NOT-SET' wrangler.toml; then echo "::error::wrangler.toml has no database_id for the zotune database yet (see docs/releasing.md, One-time setup)"; exit 1; fi
+      - run: npm run build:beta
+      - name: Deploy
+        run: npx wrangler deploy --env beta
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  live:
+    name: Deploy live
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.LIVE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: live
+      url: https://zotune.com
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the deploy settings
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Secret CLOUDFLARE_API_TOKEN is not set (see docs/releasing.md)"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Secret CLOUDFLARE_ACCOUNT_ID is not set (see docs/releasing.md)"; exit 1; }
+          if grep -q 'DATABASE-ID-NOT-SET' wrangler.toml; then echo "::error::wrangler.toml has no database_id for the zotune database yet (see docs/releasing.md, One-time setup)"; exit 1; fi
+      - run: npm run build
+      - name: Deploy
+        run: npx wrangler deploy --env live
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

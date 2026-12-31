@@ -13,9 +13,7 @@ import { markdownPage } from './views/page.js';
 import credits from './views/credits.js';
 import editor from './views/editor.js';
 import notFound from './views/not-found.js';
-import * as analytics from './analytics.js';
-import { askForConsent } from './components/consent.js';
-import { appVersion } from './version.js';
+import { removeLeftovers } from './leftovers.js';
 
 const bridge = window.zotune;
 // The apps (src-tauri/bridge.js): is-desktop or is-mobile, and the system's name.
@@ -83,12 +81,7 @@ async function render({ path }) {
   }
 
   view.replaceChildren();
-  let reported = null;
   const ctx = {
-    // A view whose address carries typed text reports a placeholder instead.
-    reportAs: (reportPath, reportTitle) => {
-      reported = { path: reportPath, title: reportTitle };
-    },
     setTitle: (t) => {
       document.title = t ? `${t} — zotune` : 'zotune';
     },
@@ -106,7 +99,6 @@ async function render({ path }) {
       return;
     }
     cleanup = done;
-    analytics.pageView(reported?.path ?? path, reported ? `${reported.title} — zotune` : document.title);
   } catch (err) {
     if (mine !== renderSeq) return;
     console.error(err);
@@ -119,15 +111,8 @@ async function render({ path }) {
   if (v.layout === 'definition' && !params.word) barField?.focus();
 }
 
-// Usage statistics: only after consent (see analytics.js for local testing).
-try {
-  analytics.setVersion(appVersion().version);
-} catch (err) {
-  console.warn(`zotune: statistics are sent without a version: ${err.message}`);
-}
-analytics.start();
+removeLeftovers();
 start(render);
-askForConsent();
 
 // "/" focuses search from anywhere outside a text field.
 document.addEventListener('keydown', (e) => {

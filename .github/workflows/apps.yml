@@ -1,48 +1,26 @@
-# Every push and pull request: the tests and a production build, and the
-# apps (src-tauri): the Linux app built and its Rust tested, and the Android
-# and iOS apps compiled (advisory: they do not mark a commit red yet).
-#
-# The release workflow calls this same file as its gate (with `gate: true`),
-# so a release is tested by exactly these steps. A push whose message starts
-# with "release:" is therefore skipped here: it is tested once, by the release
-# run, rather than twice in parallel.
-name: check
+# The apps (src-tauri) on every push to dev and master and on pull requests:
+# the Linux app's shell tested and built, and the Android and iOS apps
+# compiled (advisory: they do not mark a commit red yet). The site's own tests
+# and its deploys are in deploy.yml.
+name: Apps
 
 on:
   push:
-    branches: ['**']
-    tags-ignore: ['v*']
+    branches: [dev, master]
   pull_request:
-  workflow_call:
-    inputs:
-      gate:
-        description: Called as the release gate.
-        type: boolean
-        default: false
+    branches: [dev, master]
 
 permissions:
   contents: read
 
-jobs:
-  test:
-    if: inputs.gate || github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'release:')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # Unit tests, including one that builds the site and checks it.
-      - run: npm test
-      # The build exactly as a release makes it.
-      - run: npm run build
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
   # The desktop app's shell, on Linux: its tests, lints, and a build that
   # embeds the page exactly as a release does.
   app:
-    if: inputs.gate || github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'release:')
     # Pinned: package names change between releases, and the app is built
     # against 24.04's WebKitGTK.
     runs-on: ubuntu-24.04
@@ -69,11 +47,9 @@ jobs:
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: npx tauri build --debug --no-bundle
 
-  # The phone apps compile. Not on the release gate, and advisory until they
-  # have been run on a device: continue-on-error keeps a failure here from
+  # The phone apps compile. Advisory until they have been run on a device: continue-on-error keeps a failure here from
   # marking the commit red.
   android:
-    if: ${{ !inputs.gate && (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'release:')) }}
     runs-on: ubuntu-24.04
     continue-on-error: true
     timeout-minutes: 60
@@ -110,7 +86,6 @@ jobs:
       - run: npx tauri android build --debug --apk --target aarch64
 
   ios:
-    if: ${{ !inputs.gate && (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'release:')) }}
     runs-on: macos-latest
     continue-on-error: true
     # A stuck macOS runner ends here rather than at GitHub's six hours.

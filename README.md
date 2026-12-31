@@ -12,6 +12,7 @@ npm run serve        # web app from the source, at http://127.0.0.1:5173/
 npm run serve -- --cite ../bible/cite   # same, reading a local checkout of the tables
 npm run build        # production build in dist/web (not committed)
 npm run serve -- --dist                 # serves that build
+npm run dev:api      # the build and the API as deployed, at http://127.0.0.1:8787/ (Worker, local database)
 npm test             # unit tests (node:test), including a checked build
 ```
 
@@ -42,8 +43,11 @@ generates them in each run. `npm run app:icons` writes the icons into them
 | `assets/icons/` | Sources of the apps' icons |
 | `scripts/serve.mjs` | Development server with deep-link fallback |
 | `scripts/build.mjs` | Production build (esbuild) into `dist/web` |
-| `scripts/app-version.mjs`, `scripts/version.mjs`, `scripts/release-plan.mjs` | The version's forms; stamping; what a push releases |
-| `.github/workflows/` | Tests on every push; releases on `release: …` commits |
+| `scripts/app-version.mjs`, `scripts/version.mjs` | The version's forms; stamping |
+| `worker/`, `shared/`, `wrangler.toml` | The Cloudflare Worker: serves the build and answers `/api`; code shared with the app; its beta and live settings |
+| `assets/db/migrations/` | Tables of the D1 database both sites share |
+| `docs/accounts.md` | Sign-in (Google, GitHub, Apple), levels, and where the secrets are kept |
+| `.github/workflows/` | `deploy.yml`: tests on every push, `dev` to beta, `master` to live; `apps.yml`: the apps; `database.yml`: migrations and levels, run by hand |
 | `tests/` | Unit tests |
 | `docs/architecture.md` | Architecture, back-end plan and open decisions |
 
@@ -72,14 +76,6 @@ release build (which the apps also carry) and `npm run serve`
 (`scripts/app-version.mjs`). The page source therefore shows which version a
 server delivered, and Settings reads it from there.
 
-## Usage statistics
-
-Google Analytics runs only after the visitor allows it (`app/js/analytics.js`).
-With `npm run serve` the consent card and the Settings switch work as on the site,
-but nothing is sent: each event is printed in the browser console. Opening the
-page with `?analytics=send` sends events marked as debug, for GA's DebugView.
-Settings → Usage statistics has a button that shows the card again.
-
 ## Links
 
 Every screen has its own URL, for example `/definition/itna`. `/#/definition/itna`
@@ -91,10 +87,11 @@ next word.
 
 ## Deploy
 
-A commit on master whose first line is `release: web` is tested, built and deployed
-to Cloudflare by `.github/workflows/release.yml`; other pushes are only tested.
-`wrangler.jsonc` makes every address that is not a file load the app, so links like
-`/definition/itna` work when opened directly. Steps and one-time setup:
+Work happens on `dev`. Every push to `dev` is tested, built and deployed to
+https://beta.zotune.com; a push to `master` goes to https://zotune.com once
+live deploys are switched on. Both sites are Cloudflare Workers on one
+database. The Worker gives every address that is not a file the app page, so
+links like `/definition/itna` open directly. Steps and one-time setup:
 `docs/releasing.md`.
 
 ## Fonts

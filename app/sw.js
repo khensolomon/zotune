@@ -24,6 +24,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // The API is never answered from a cache: the network, or its error.
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
 
   // Pages: network first, cached shell when offline (deep links keep working).
   if (req.mode === 'navigate') {

@@ -3,8 +3,7 @@ import { data, onStatus } from '../search-client.js';
 import { definitionPath } from '../router.js';
 import * as actions from '../actions.js';
 import { appVersion } from '../version.js';
-import * as analytics from '../analytics.js';
-import { askForConsent } from '../components/consent.js';
+import * as account from '../account.js';
 
 const capital = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
@@ -35,54 +34,63 @@ function themeChooser() {
   return h('div', { class: 'setting' }, h('div', { class: 'seg', role: 'group', 'aria-label': 'Theme' }, buttons), h('p', { class: 'meta-line' }, 'Auto follows the setting of this device.'));
 }
 
-function statisticsChooser() {
-  if (!analytics.changeable()) {
-    const why = navigator.globalPrivacyControl === true
-      ? 'Your browser asks sites not to track you (Global Privacy Control), so statistics stay off.'
-      : 'Statistics are not collected in this copy of the app.';
-    return h('div', { class: 'setting' }, h('p', { class: 'meta-line' }, why));
+/**
+ * Account: who is signed in, with which providers, and at what level; or the
+ * providers to sign in with. `state` is account.load()'s answer, or
+ * `{ error }` when the API could not be asked.
+ */
+function accountSection(state, redraw) {
+  const params = new URLSearchParams(location.search);
+  const failed = account.signInError(params.get('error'), params.get('missing'));
+  const problem = failed ? h('p', { class: 'loading-note is-error', role: 'alert' }, failed) : null;
+  if (!account.available()) {
+    return h('div', { class: 'setting' }, h('p', { class: 'meta-line' }, 'Signing in from the app is not ready yet. Everything here is kept on this device.'));
   }
-  const options = [
-    ['granted', 'Allowed'],
-    ['denied', 'Off']
-  ];
-  const buttons = options.map(([value, label]) => {
-    const b = h('button', { type: 'button', 'aria-pressed': String(analytics.choice() === value) }, label);
-    b.addEventListener('click', () => {
-      analytics.setChoice(value);
-      buttons.forEach((x, i) => x.setAttribute('aria-pressed', String(options[i][0] === value)));
-    });
-    return b;
-  });
-  const mode = analytics.currentMode();
-  let local = null;
-  if (mode !== 'live') {
-    const again = h('button', { type: 'button', class: 'btn' }, 'Show the consent card again');
-    again.addEventListener('click', () => {
-      analytics.resetChoice();
-      buttons.forEach((x) => x.setAttribute('aria-pressed', 'false'));
-      askForConsent({ delay: 0 });
-    });
-    local = h(
+  if (state.error) {
+    return h('div', { class: 'setting' }, problem, h('p', { class: 'loading-note is-error' }, `The account could not be read: ${state.error}`));
+  }
+  const link = (provider, label) => h('a', { class: 'btn', href: account.startPath(provider, '/settings') }, label);
+  const { member, signin } = state;
+  if (!member) {
+    return h(
       'div',
       { class: 'setting' },
-      h(
-        'p',
-        { class: 'meta-line' },
-        mode === 'debug'
-          ? 'Local test: events are sent to Google Analytics marked as debug; see Admin → DebugView.'
-          : ['Local preview: nothing is sent. Each event is printed in the browser console. To send events to GA DebugView, open the page with ', h('code', null, '?analytics=send'), '.']
-      ),
-      again
+      problem,
+      h('p', null, 'You are using zotune as a guest. Sign in to take part under your name; reading and searching need no account.'),
+      signin.length
+        ? h('div', { class: 'account-providers' }, signin.map((p) => link(p, `Continue with ${account.PROVIDER_NAMES[p] ?? p}`)))
+        : h('p', { class: 'meta-line' }, 'Signing in is not available on this site yet.'),
+      h('p', { class: 'meta-line' }, 'Signing in keeps your name, picture and verified email with zotune. ', h('a', { href: '/privacy#accounts' }, 'Details'))
     );
   }
-  const chooser = h(
+  const others = signin.filter((p) => !member.providers.includes(p));
+  const out = h('button', { type: 'button', class: 'btn' }, 'Sign out');
+  out.addEventListener('click', async () => {
+    out.disabled = true;
+    try {
+      await account.signOut();
+      // A whole reload, so the header and every view start again signed out.
+      location.assign('/settings#account');
+      await redraw();
+    } catch (err) {
+      out.disabled = false;
+      out.after(h('p', { class: 'loading-note is-error', role: 'alert' }, err.message));
+    }
+  });
+  return h(
     'div',
     { class: 'setting' },
-    h('div', { class: 'seg', role: 'group', 'aria-label': 'Usage statistics' }, buttons),
-    h('p', { class: 'meta-line' }, 'Google Analytics counts page views and searches (single words only, with whether they were found), bookmarks, likes and answers. Nothing is sent while this is off. ', h('a', { href: '/privacy#usage-statistics' }, 'Details'))
+    problem,
+    h(
+      'div',
+      { class: 'account-who' },
+      member.avatar_url ? h('img', { class: 'account-avatar', src: member.avatar_url, alt: '', width: 44, height: 44, referrerpolicy: 'no-referrer' }) : null,
+      h('div', null, h('p', { class: 'account-name' }, member.name), h('p', { class: 'meta-line' }, [member.email, account.ROLE_NAMES[member.role] ?? member.role].filter(Boolean).join(' · ')))
+    ),
+    h('p', { class: 'meta-line' }, `Signed in with ${member.providers.map((p) => account.PROVIDER_NAMES[p] ?? p).join(', ')}.`),
+    others.length ? h('div', { class: 'account-providers' }, others.map((p) => link(p, `Add ${account.PROVIDER_NAMES[p] ?? p}`))) : null,
+    out
   );
-  return h('div', null, chooser, local);
 }
 
 function markList(items, emptyText) {
@@ -115,9 +123,14 @@ export default {
   title: 'Settings',
   async render(root) {
     let stopStatus = null;
+    let waitingForDictionary = false;
     const draw = async () => {
-      const [info, bookmarks, likes, outbox, version] = await Promise.all([
-        data.info(),
+      const [who, info, bookmarks, likes, outbox, version] = await Promise.all([
+        account.available() ? account.load().catch((err) => ({ error: err.message })) : null,
+        // The dictionary may still be downloading (a first visit, or coming
+        // back from a sign-in): the page is shown without it, and drawn
+        // again when it is there.
+        Promise.race([data.info(), new Promise((resolve) => setTimeout(() => resolve(null), 200))]),
         actions.marks('bookmark'),
         actions.marks('like'),
         actions.outbox(),
@@ -126,6 +139,16 @@ export default {
       const proposals = outbox.filter((o) => o.type === 'proposal');
       const stat = (value, label) => h('div', { class: 'stat' }, h('b', null, String(value)), h('span', null, label));
       const has = (tier) => info.tiers.includes(tier);
+      if (!info && !waitingForDictionary) {
+        waitingForDictionary = true;
+        data.info().then(
+          () => {
+            waitingForDictionary = false;
+            if (root.isConnected) draw();
+          },
+          (err) => console.error(err)
+        );
+      }
       mount(
         root,
         h(
@@ -135,13 +158,11 @@ export default {
             'div',
             { class: 'doc settings' },
             h('h1', null, 'Settings'),
-            h('p', null, 'You are using zotune as a guest. Everything here is kept on this device.'),
+            h('h2', { id: 'account' }, 'Account'),
+            accountSection(who, draw),
 
             h('h2', { id: 'appearance' }, 'Appearance'),
             themeChooser(),
-
-            h('h2', { id: 'privacy' }, 'Usage statistics'),
-            statisticsChooser(),
 
             h('h2', { id: 'words' }, 'Your words'),
             h('h3', null, 'Bookmarks'),
@@ -150,13 +171,17 @@ export default {
             markList(likes, 'Nothing liked yet.'),
 
             h('h2', { id: 'data' }, 'Dictionary on this device'),
-            h('div', { class: 'stats' }, stat(info.stats.words.toLocaleString(), 'words'), stat(info.stats.senses.toLocaleString(), 'meanings'), stat(has('examples') ? info.stats.examples.toLocaleString() : '—', 'example sentences')),
-            h('div', { class: 'stats' }, info.stats.byStatus.map((s) => stat(s.count.toLocaleString(), capital(s.name)))),
-            has('examples') ? h('p', { class: 'meta-line' }, 'Example sentences are on this device.') : download('Download example sentences (about 7 MB)', () => data.downloadExamples(), draw),
-            has('english')
-              ? h('p', { class: 'meta-line' }, 'The English lexicon (WordNet) is on this device.')
-              : download('Download the English lexicon (about 4.5 MB)', () => data.downloadEnglish(), draw),
-            h('p', { class: 'meta-line' }, `Tables format ${info.format}, version ${info.ref.slice(0, 12)}, from ${info.base}`),
+            info
+              ? [
+                h('div', { class: 'stats' }, stat(info.stats.words.toLocaleString(), 'words'), stat(info.stats.senses.toLocaleString(), 'meanings'), stat(has('examples') ? info.stats.examples.toLocaleString() : '—', 'example sentences')),
+                h('div', { class: 'stats' }, info.stats.byStatus.map((s) => stat(s.count.toLocaleString(), capital(s.name)))),
+                has('examples') ? h('p', { class: 'meta-line' }, 'Example sentences are on this device.') : download('Download example sentences (about 7 MB)', () => data.downloadExamples(), draw),
+                has('english')
+                  ? h('p', { class: 'meta-line' }, 'The English lexicon (WordNet) is on this device.')
+                  : download('Download the English lexicon (about 4.5 MB)', () => data.downloadEnglish(), draw),
+                h('p', { class: 'meta-line' }, `Tables format ${info.format}, version ${info.ref.slice(0, 12)}, from ${info.base}`)
+                ]
+              : h('p', { class: 'loading-note' }, 'Preparing the dictionary…'),
 
             h('h2', { id: 'suggestions' }, 'Your suggestions'),
             proposals.length
