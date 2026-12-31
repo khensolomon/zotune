@@ -13,6 +13,8 @@
 // their own; linking an app to an account is a later step. `available()`
 // says so, and nothing is asked of the network there.
 
+import { get, post } from './api.js';
+
 export const PROVIDER_NAMES = Object.freeze({ google: 'Google', github: 'GitHub', apple: 'Apple' });
 
 /** @param {string} role */
@@ -66,18 +68,6 @@ export function available() {
   return !window.zotune;
 }
 
-async function request(path, init) {
-  const res = await fetch(path, { ...init, headers: { accept: 'application/json', ...init?.headers }, credentials: 'same-origin' });
-  const type = res.headers.get('content-type') ?? '';
-  // `npm run serve` has no API and answers /api/… with the app page.
-  if (!type.startsWith('application/json')) throw new Error(`${path} did not answer as the API does (status ${res.status}). This server has no API; use npm run dev:api.`);
-  const body = await res.json();
-  if (!res.ok) throw new Error(body?.error?.message ?? `${path}: ${res.status}`);
-  return body;
-}
-
-const post = (path, data) => request(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data ?? {}) });
-
 let current = null;
 
 /**
@@ -87,7 +77,7 @@ let current = null;
 export function member({ fresh = false } = {}) {
   if (!available()) return Promise.resolve(null);
   if (!current || fresh) {
-    const asked = request('/api/me').then((body) => body.member ?? null);
+    const asked = get('/api/me').then((body) => body.member ?? null);
     current = asked;
     // A failed check is not kept: the next one asks again.
     asked.catch(() => {
@@ -102,7 +92,7 @@ let offered = null;
 
 /** The sign-in providers this site offers now, in this device's order. */
 export function providers() {
-  offered ??= request('/api/site').then((site) => {
+  offered ??= get('/api/site').then((site) => {
     if (!Array.isArray(site.signin)) throw new Error('/api/site did not list the sign-in providers.');
     return site.signin;
   });

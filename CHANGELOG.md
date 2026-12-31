@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v26.12.31.8 — 2026-12-31
+
+- The workspace: Overview, Members and Settings, as MyOrdbok
+
 ### v26.12.31.7 — 2026-12-31
 
 - The person button in the header opens a panel, as MyOrdbok's does: sign in with Google, GitHub or Apple and come back to the page in view; signed in, who and at what level, sign out, add another way to sign in, and the theme. Settings shows the same card.

@@ -13,6 +13,7 @@ import { markdownPage } from './views/page.js';
 import credits from './views/credits.js';
 import editor from './views/editor.js';
 import notFound from './views/not-found.js';
+import workspace from './views/workspace.js';
 import { removeLeftovers } from './leftovers.js';
 
 const bridge = window.zotune;
@@ -36,7 +37,7 @@ route('/credits', credits);
 // Earlier addresses of the parts that Settings now holds.
 const moved = (to) => ({ nav: null, layout: 'page', title: 'Settings', render: () => navigate(to, { replace: true }) });
 route('/me', moved('/settings#words'));
-route('/workspace', moved('/settings#data'));
+route('/workspace', workspace);
 route('/workspace/entry/:id', editor);
 
 // Pinned logo + search bar for definition pages.

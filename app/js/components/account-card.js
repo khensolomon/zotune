@@ -139,6 +139,7 @@ function signedIn(me, back) {
       signOutButton()
     ),
     h('p', { class: 'you-quiet' }, `Signs in with ${me.providers.map((p) => account.PROVIDER_NAMES[p] ?? p).join(', ')}.`),
+    h('a', { class: 'you-workspace', href: '/workspace' }, 'Open the workspace'),
     also(me, back),
     deletion(me)
   );

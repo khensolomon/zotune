@@ -47,6 +47,7 @@ generates them in each run. `npm run app:icons` writes the icons into them
 | `worker/`, `shared/`, `wrangler.toml` | The Cloudflare Worker: serves the build and answers `/api`; code shared with the app; its beta and live settings |
 | `assets/db/migrations/` | Tables of the D1 database both sites share |
 | `docs/accounts.md` | Sign-in (Google, GitHub, Apple), levels, and where the secrets are kept |
+| `docs/workspace.md` | The workspace: Overview, Members, Settings, and who may change what |
 | `.github/workflows/` | `deploy.yml`: tests on every push, `dev` to beta, `master` to live; `apps.yml`: the apps; `database.yml`: migrations and levels, run by hand |
 | `tests/` | Unit tests |
 | `docs/architecture.md` | Architecture, back-end plan and open decisions |

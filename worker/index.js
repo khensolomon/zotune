@@ -15,7 +15,7 @@
  *   GET  /api/site            what the pages follow: the sign-in providers offered
  *   GET  /api/me              the member signed in, or null
  *   …    /api/auth/…          signing in and out (routes/auth.js)
- *   POST /api/workspace/…     the member's own account (routes/workspace.js)
+ *   …    /api/workspace/…     the workspace, and the member's own account (routes/workspace.js)
  */
 import pkg from '../package.json' with { type: 'json' };
 import { AppError } from '../shared/errors.js';
@@ -60,7 +60,9 @@ async function api(request, env, url) {
   if (request.method === 'POST') {
     // Writes come only from this site's own pages (sign-out checks the same itself).
     if (request.headers.get('origin') !== url.origin) throw new AppError('forbidden', 'Access denied.');
-    if ((await getSetting(env, 'site.readonly')) === 'on') {
+    // Read-only (setting site.readonly): every write waits, but changing that setting.
+    const settingsWrite = parts[0] === 'workspace' && parts[1] === 'settings';
+    if (!settingsWrite && (await getSetting(env, 'site.readonly')) === 'on') {
       throw new AppError('forbidden', 'zotune is read-only for a while. Reading and searching work; try again later.');
     }
     if (parts[0] === 'workspace') return workspace(request, env, parts);
@@ -71,6 +73,7 @@ async function api(request, env, url) {
     if (parts[0] === 'site') return json({ signin: await providersOffered(env) }, { cache: 60 });
     if (parts[0] === 'me') return me(request, env);
   }
+  if (parts[0] === 'workspace') return workspace(request, env, parts);
   throw new AppError('not_found', `No API route for ${url.pathname}`);
 }
 

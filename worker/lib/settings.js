@@ -29,7 +29,7 @@ export const SETTINGS = {
  * @param {string} key
  */
 export async function getSetting(env, key) {
-  const known = SETTINGS[key];
+  const known = Object.hasOwn(SETTINGS, key) ? SETTINGS[key] : null;
   if (!known) throw new AppError('internal', `Unknown setting: ${key}`);
   const row = /** @type {{ value: string } | null} */ (await env.APP.prepare('SELECT value FROM settings WHERE key = ?1').bind(key).first());
   if (!row) return known.fallback;
@@ -41,4 +41,36 @@ export async function getSetting(env, key) {
   }
   if (!known.valid(value)) throw new AppError('internal', `Setting ${key} is stored with a value it does not take: ${row.value}`);
   return value;
+}
+
+/**
+ * Every setting with its value, for the workspace.
+ * @param {{ APP: D1Database }} env
+ */
+export async function allSettings(env) {
+  const { results } = await env.APP.prepare('SELECT key, value, updated_at, updated_by FROM settings').all();
+  const stored = new Map(results.map((r) => [String(r.key), r]));
+  return Object.entries(SETTINGS).map(([key, s]) => {
+    const row = stored.get(key);
+    return { key, value: row ? JSON.parse(String(row.value)) : s.fallback, fallback: s.fallback, about: s.about, updated_at: row ? Number(row.updated_at) : null };
+  });
+}
+
+/**
+ * @param {{ APP: D1Database }} env
+ * @param {string} key
+ * @param {unknown} value
+ * @param {number} by  The admin's id.
+ */
+export async function setSetting(env, key, value, by) {
+  // Own keys only: "constructor" is on every object, and is no setting.
+  const known = Object.hasOwn(SETTINGS, key) ? SETTINGS[key] : null;
+  if (!known) throw new AppError('bad_request', `No setting ${key}`);
+  if (!known.valid(value)) throw new AppError('bad_request', `${JSON.stringify(value)} is not allowed for ${key}`);
+  await env.APP.prepare(
+    `INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?1, ?2, unixepoch(), ?3)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
+  )
+    .bind(key, JSON.stringify(value), by)
+    .run();
 }
