@@ -83,19 +83,24 @@ One Worker, `zotune`, serves the site, and one set of data stands behind it:
 names point at the same Worker; there is no second deployment and, once the API
 exists, no second database.
 
-`beta.zotune.com` used to be a Cloudflare Tunnel to a self-hosted server, which
-answers Error 1033 whenever that server is off. To move it to the Worker, once:
+`beta.zotune.com` has no DNS record of its own: the wildcard `*.zotune.com`
+sends it to a Cloudflare Tunnel, which answers Error 1033 whenever the server
+behind it is off. To put it on the Worker, once:
 
-1. **DNS → Records**: delete the `beta` CNAME that points at
-   `<id>.cfargotunnel.com`.
-2. **Zero Trust → Networks → Tunnels**: remove `beta.zotune.com` from the
-   tunnel's public hostnames (or delete the tunnel if nothing else uses it).
-3. **Workers & Pages → zotune → Settings → Domains & Routes → Add → Custom
-   domain**: `beta.zotune.com`. Cloudflare makes the DNS record and the
-   certificate itself.
-4. Optional: repository variable `SITE_URL` = `https://beta.zotune.com`, if
+1. **Workers & Pages → zotune → Settings → Domains & Routes → Add → Custom
+   domain**: `beta.zotune.com`. Cloudflare makes a record for that exact
+   name, which wins over the wildcard, and its certificate.
+2. Optional: on the same page, remove the custom domain `*.beta.zotune.com`.
+   It covers only names under beta (`x.beta.zotune.com`), never
+   `beta.zotune.com` itself, and nothing uses them.
+3. Optional: repository variable `SITE_URL` = `https://beta.zotune.com`, if
    the bot protection on that name lets GitHub's machines read the page (see
    step 4 of the one-time setup).
+
+`zotune.com` itself is still a tunnel's hostname (its record says
+auto-managed). When the site opens to everyone: remove `zotune.com` from that
+tunnel's public hostnames in Zero Trust → Networks → Tunnels, then add it as a
+custom domain of the Worker as in step 1.
 
 The custom domain is kept in the dashboard rather than in `wrangler.jsonc`, so
 the deploy token needs no permission on the zone.
