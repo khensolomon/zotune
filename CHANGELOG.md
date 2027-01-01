@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.01.14 — 2027-01-01
+
+- The site names itself Zotune in one way: the page's metadata, the manifest, the logo's name and the home page's line
+
 ### v27.01.01.13 — 2027-01-01
 
 - A quieter entry: meanings first, sections under a rule, small answers, one line of facts; plain words in the top navigation

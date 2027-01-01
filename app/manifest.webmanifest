@@ -1,7 +1,7 @@
 {
-  "name": "zotune — Zolai–English dictionary",
-  "short_name": "zotune",
-  "description": "Every Zolai word, in English.",
+  "name": "Zotune",
+  "short_name": "Zotune",
+  "description": "Zotune is a free Zolai–English dictionary: every Zolai word, in English.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",

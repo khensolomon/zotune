@@ -1537,3 +1537,4 @@ h2 .info-btn { margin-left: 8px; }
 .home-remove { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-right: 4px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--faint); cursor: pointer; }
 .home-remove .icon { width: 14px; height: 14px; }
 .home-remove:hover { background: var(--hover); color: var(--ink); }
+.tagline strong { color: var(--ink); font-weight: 600; }

@@ -65,7 +65,7 @@ export default {
       h(
         'div',
         { class: 'home' },
-        h('div', { class: 'home-brand' }, h('h1', { class: 'visually-hidden' }, 'Zotune'), h('a', { class: 'logo home-logo', href: '/definition', 'aria-label': 'zotune, how to use the dictionary' }, logo(48)), h('p', { class: 'tagline' }, 'Zo kammal — every Zolai word, in English')),
+        h('div', { class: 'home-brand' }, h('h1', { class: 'visually-hidden' }, 'Zotune'), h('a', { class: 'logo home-logo', href: '/definition', 'aria-label': 'Zotune, how to use the dictionary' }, logo(48)), h('p', { class: 'tagline' }, h('strong', null, 'Zotune'), ' · ', 'Zo kammal — every Zolai word, in English')),
         h('div', { class: 'home-search' }, field.el, tryRow, loadingNote()),
         h('section', { class: 'home-lists', 'aria-label': 'Words' }, recent.length ? group('Recent', recent.map((r) => r.word), true) : null, most)
       )
