@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.01.10 — 2027-01-01
+
+- The workspace laid out as MyOrdbok's; comments, the footer, the home lists and the search field as MyOrdbok's; the privacy page and the pages' words for readers without scripts
+
 ### v26.12.31.9 — 2026-12-31
 
 - The workspace's other sections: the site's own counting, Contributions, Ratings, Searches, Comments, Inbox, Notices, Tools and the Offline copy

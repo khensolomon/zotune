@@ -22,7 +22,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { appVersion, stampHtml } from './app-version.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -81,6 +81,45 @@ function outputDir(args) {
   return out;
 }
 
+const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function inlineHtml(nodes) {
+  return nodes
+    .map((n) => {
+      if (n.type === 'text') return escapeHtml(n.text);
+      if (n.type === 'code') return `<code>${escapeHtml(n.text)}</code>`;
+      if (n.type === 'strong') return `<strong>${inlineHtml(n.children)}</strong>`;
+      if (n.type === 'em') return `<em>${inlineHtml(n.children)}</em>`;
+      if (n.type === 'link') return `<a href="${escapeHtml(n.href)}">${inlineHtml(n.children)}</a>`;
+      throw new Error(`Markdown part not known to the build: ${n.type}`);
+    })
+    .join('');
+}
+
+/** Blocks of markdown (app/js/markdown.js, parse) as HTML. */
+export function blocksHtml(blocks) {
+  return blocks
+    .map((b) => {
+      if (b.type === 'heading') return `<h${b.level} id="${escapeHtml(b.id)}">${inlineHtml(b.inline)}</h${b.level}>`;
+      if (b.type === 'paragraph') return `<p>${inlineHtml(b.inline)}</p>`;
+      if (b.type === 'list') return `<${b.ordered ? 'ol' : 'ul'}>${b.items.map((i) => `<li>${inlineHtml(i)}</li>`).join('')}</${b.ordered ? 'ol' : 'ul'}>`;
+      throw new Error(`Markdown block not known to the build: ${b.type}`);
+    })
+    .join('\n');
+}
+
+/** index.html with a page's text in place of the home page's, and its title. */
+export function staticPage(html, blocks, where) {
+  const start = html.indexOf('<!--static-->');
+  const end = html.indexOf('<!--/static-->');
+  if (start < 0 || end < start) throw new Error(`${where}: app/index.html has no <!--static--> … <!--/static--> to fill.`);
+  const heading = blocks.find((b) => b.type === 'heading' && b.level === 1);
+  if (!heading) throw new Error(`${where}: the page has no title (# …).`);
+  const title = heading.inline.map((n) => n.text ?? '').join('');
+  const page = `${html.slice(0, start)}<!--static-->\n<div class="page"><div class="doc">\n${blocksHtml(blocks)}\n</div></div>\n${html.slice(end)}`;
+  return replaceOnce(page, '<title>Zotune: Zolai–English dictionary</title>', `<title>${escapeHtml(title)} — Zotune</title>`, where);
+}
+
 /**
  * Builds the site into `out` and returns what was written.
  * `noindex` (beta): every file is served with X-Robots-Tag: noindex.
@@ -115,6 +154,16 @@ export async function buildSite(out, { noindex = false } = {}) {
   html = replaceOnce(html, 'href="/css/app.css"', `href="${cssPath}"`, 'app/index.html');
   html = replaceOnce(html, 'src="/js/main.js"', `src="${mainPath}"`, 'app/index.html');
   files.set('/index.html', html);
+
+  // The pages of plain text, each as a file of its own with the text in it:
+  // a reader that runs no scripts (a link preview, a reviewer's crawler) gets
+  // the page's words; the app then draws the same page over them.
+  const { parse } = await import(pathToFileURL(join(APP, 'js', 'markdown.js')).href);
+  for (const name of (await readdir(join(APP, 'content'))).filter((n) => n.endsWith('.md')).sort()) {
+    const blocks = parse(await readFile(join(APP, 'content', name), 'utf8'));
+    const page = staticPage(html, blocks, `app/content/${name}`);
+    files.set(`/${name.replace(/\.md$/, '.html')}`, page);
+  }
 
   const shell = [
     '/',

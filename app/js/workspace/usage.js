@@ -13,6 +13,8 @@
 import { h } from '../dom.js';
 import { get, post } from '../api.js';
 import { ago, num } from './format.js';
+import { segments } from './frame.js';
+import { block, tile } from './ui.js';
 
 const PERIODS = [
   [1, 'Today'],
@@ -31,7 +33,6 @@ const sized = (el, side, percent) => {
 };
 
 const message = (err) => (err instanceof Error ? err.message : String(err));
-const block = (title, ...body) => h('section', { class: 'ws-block' }, h('h2', { class: 'ws-block-title' }, title), ...body);
 
 /** "+12%" against the period before; nothing where there was nothing to compare. */
 export function change(now, was) {
@@ -40,46 +41,46 @@ export function change(now, was) {
   return `${pct > 0 ? '+' : ''}${pct}%`;
 }
 
-function tile(value, label, was = undefined) {
+function counted(value, label, was = undefined) {
   const delta = was === undefined ? null : change(value, was);
-  return h('div', { class: 'ws-tile' }, h('b', null, num(value)), h('span', null, label), delta ? h('small', { class: delta.startsWith('-') ? 'ws-delta is-down' : 'ws-delta' }, `${delta} on the period before`) : null);
+  return tile(label, num(value), delta ? `${delta} on the period before` : null, null, delta ? (delta.startsWith('-') ? 'is-down' : 'is-up') : '');
 }
 
-/** A ranked list with a bar per row; `name` turns a key into words. */
+/** A card of horizontal bars, the longest full width; `name` turns a key into words. */
 function rank(title, rows, name = (k) => k) {
   if (!rows.length) return null;
   const most = Math.max(...rows.map((r) => r.n));
   return h(
     'div',
-    { class: 'ws-rank' },
-    h('h3', null, title),
-    h('ol', null, rows.map((r) => h('li', null, sized(h('span', { class: 'ws-rank-bar' }), 'width', Math.max(2, Math.round((r.n / most) * 100))), h('span', { class: 'ws-rank-name' }, name(r.key) || '—'), h('b', null, num(r.n)))))
+    { class: 'ws-card' },
+    h('h2', null, title),
+    h('ul', { class: 'ws-hbars' }, rows.map((r) => h('li', null, h('span', { class: 'ws-hbar-name' }, name(r.key) || '—'), h('span', { class: 'ws-hbar' }, sized(h('span'), 'width', Math.max(2, Math.round((r.n / most) * 100)))), h('span', { class: 'ws-hbar-n' }, num(r.n)))))
   );
 }
 
-/** Columns, one per value; the tallest is full height. */
+/** A card of columns, one per value; the tallest is full height. */
 function columns(values, labels, caption) {
   const most = Math.max(1, ...values);
   return h(
     'figure',
-    { class: 'ws-cols' },
+    { class: 'ws-card ws-cols' },
     h('div', { class: 'ws-cols-bars', role: 'img', 'aria-label': caption }, values.map((v, i) => sized(h('span', { title: `${labels[i]}: ${num(v)}` }), 'height', Math.round((v / most) * 100)))),
     h('figcaption', null, caption)
   );
 }
 
 function nowCard() {
-  const box = h('div', { class: 'ws-now' }, h('p', { class: 'ws-quiet' }, 'Asking…'));
+  const box = h('div', { class: 'ws-cards' }, h('p', { class: 'ws-quiet' }, 'Asking…'));
   const draw = async () => {
     try {
       const live = await get('/api/counts/live');
       box.replaceChildren(
-        h('div', { class: 'ws-tiles' }, tile(live.now, live.now === 1 ? 'Reader now' : 'Readers now'), tile(live.recent, 'In the last 30 minutes')),
+        h('div', { class: 'ws-tiles' }, counted(live.now, live.now === 1 ? 'Reader now' : 'Readers now'), counted(live.recent, 'In the last 30 minutes')),
         columns(live.minutes, live.minutes.map((_, i) => `${live.minutes.length - 1 - i} min ago`), 'Readers per minute, the last 30 minutes'),
-        ...[rank('Pages in front', live.views), rank('Countries', live.countries), rank('Platforms', live.platforms, (k) => PLATFORM_NAMES[k] ?? k)].filter(Boolean)
+        h('div', { class: 'ws-charts' }, ...[rank('Pages in front', live.views), rank('Countries', live.countries), rank('Platforms', live.platforms, (k) => PLATFORM_NAMES[k] ?? k)].filter(Boolean))
       );
     } catch (err) {
-      box.replaceChildren(h('p', { class: 'loading-note is-error', role: 'alert' }, message(err)));
+      box.replaceChildren(h('p', { class: 'ws-fault', role: 'alert' }, message(err)));
     }
   };
   draw();
@@ -92,20 +93,9 @@ function nowCard() {
 }
 
 export function usageBoard(admin) {
-  const body = h('div', { class: 'ws-usage' });
+  const body = h('div', { class: 'ws-cards' });
   let days = 7;
-  const chips = h('nav', { class: 'ws-filters', 'aria-label': 'Period' });
   const draw = async () => {
-    chips.replaceChildren(
-      ...PERIODS.map(([n, label]) => {
-        const b = h('button', { type: 'button', 'aria-pressed': String(n === days) }, label);
-        b.addEventListener('click', () => {
-          days = n;
-          draw();
-        });
-        return b;
-      })
-    );
     body.replaceChildren(h('p', { class: 'ws-quiet' }, 'Asking…'));
     try {
       const c = await get('/api/counts', { days });
@@ -113,7 +103,7 @@ export function usageBoard(admin) {
       const p = c.previous;
       const devices = c.daily.map((d) => Object.values(d.devices).reduce((a, n) => a + n, 0));
       const result = h('span', { class: 'ws-result', role: 'status' });
-      const again = h('button', { type: 'button', class: 'btn' }, 'Work out totals now');
+      const again = h('button', { type: 'button', class: 'ws-secondary' }, 'Work out totals now');
       again.addEventListener('click', async () => {
         again.disabled = true;
         result.textContent = 'Working…';
@@ -127,11 +117,11 @@ export function usageBoard(admin) {
         }
       });
       const parts = [
-        h('div', { class: 'ws-tiles' }, tile(t.devices, 'Devices, summed by day', p.devices), tile(t.newDevices, 'New devices', p.newDevices), tile(t.lookups, 'Entries opened', p.lookups), tile(t.minutes, 'Minutes in front', p.minutes), tile(t.sittings, 'Sittings'), tile(t.errors, 'Errors met')),
+        h('div', { class: 'ws-tiles' }, counted(t.devices, 'Devices, summed by day', p.devices), counted(t.newDevices, 'New devices', p.newDevices), counted(t.lookups, 'Entries opened', p.lookups), counted(t.minutes, 'Minutes in front', p.minutes), counted(t.sittings, 'Sittings'), counted(t.errors, 'Errors met')),
         days > 1 ? columns(devices, c.daily.map((d) => d.day), `Devices a day, ${c.from} to ${c.to}`) : columns(c.hours, c.hours.map((_, i) => `${String(i).padStart(2, '0')}:00 UTC`), 'Sittings by hour today (UTC)'),
         h(
           'div',
-          { class: 'ws-ranks' },
+          { class: 'ws-charts' },
           ...[
             rank('Features', c.features, (k) => FEATURE_NAMES[k] ?? k),
             rank('Platforms', c.platforms, (k) => PLATFORM_NAMES[k] ?? k),
@@ -146,7 +136,7 @@ export function usageBoard(admin) {
         t.devices === 0 && t.sittings === 0 ? h('p', { class: 'ws-quiet' }, 'Nothing counted in this period yet. A device says what it did once a day; the totals are worked out every hour.') : null,
         h(
           'p',
-          { class: 'ws-quiet ws-usage-foot' },
+          { class: 'ws-quiet ws-buttons' },
           c.rollup ? `Totals last worked out ${ago(Math.floor(Date.parse(c.rollup.at) / 1000))}${c.rollup.ok ? '' : `, and it failed: ${c.rollup.message}`}. ` : 'The totals have not been worked out yet. ',
           admin ? again : null,
           ' ',
@@ -155,9 +145,13 @@ export function usageBoard(admin) {
       ];
       body.replaceChildren(...parts.filter(Boolean));
     } catch (err) {
-      body.replaceChildren(h('p', { class: 'loading-note is-error', role: 'alert' }, message(err)));
+      body.replaceChildren(h('p', { class: 'ws-fault', role: 'alert' }, message(err)));
     }
   };
   draw();
-  return [block('Reading now', nowCard()), block('Use', chips, body)];
+  const period = segments('Period', PERIODS, days, (n) => {
+    days = n;
+    draw();
+  }, 'ws-segments is-inline');
+  return [block('Reading now', nowCard()), block('Use', h('div', null, period), body)];
 }

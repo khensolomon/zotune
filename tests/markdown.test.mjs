@@ -63,6 +63,22 @@ test('every page in app/content reads, starts with a title and links only to kno
 
 test('the footer links to the separate pages', () => {
   const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
-  for (const p of ['/privacy', '/terms', '/cookies', '/credits']) assert.match(html, new RegExp(`<a href="${p}">`));
+  const footer = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
+  for (const p of ['/about', '/privacy', '/terms', '/cookies']) assert.match(footer, new RegExp(`<a href="${p}">`));
+  assert.doesNotMatch(footer, /hidden/, 'a reader without scripts sees the footer');
   assert.doesNotMatch(html, /about#(privacy|terms|cookies)/);
+});
+
+test('the page says what Zotune is and links to its privacy policy before any script runs', () => {
+  const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+  const fixed = html.slice(html.indexOf('<!--static-->'), html.indexOf('<!--/static-->'));
+  assert.match(html, /<title>Zotune: /);
+  assert.match(fixed, /<h1>Zotune<\/h1>/);
+  assert.match(fixed, /free Zolai–English dictionary/);
+  assert.match(fixed, /<a href="\/privacy">Privacy policy<\/a>/);
+});
+
+test('the privacy page says what is received at sign-in, how it is used, shared, kept and deleted', () => {
+  const text = readFileSync(new URL('../app/content/privacy.md', import.meta.url), 'utf8');
+  for (const part of ['What Zotune receives', 'How it is used', 'Who it is shared with', 'How long it is kept, and deleting it', 'Google API Services User Data Policy', '`openid`, `email` and `profile`']) assert.ok(text.includes(part), part);
 });

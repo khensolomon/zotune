@@ -13,19 +13,20 @@
 import { h } from '../dom.js';
 import { get, post } from '../api.js';
 import { ago, num } from './format.js';
-import { act, head, loader, twice } from './ui.js';
+import { pane } from './frame.js';
+import { act, block, hero, loader, twice } from './ui.js';
 
 const REPO = 'khensolomon/zotune';
 const ACTIONS = `https://github.com/${REPO}/actions`;
 
-const tool = (title, about, ...body) => h('section', { class: 'ws-card ws-tool' }, h('h2', null, title), h('p', { class: 'ws-quiet' }, about), ...body);
+const tool = (title, about, ...body) => h('section', { class: 'ws-card' }, h('h2', null, title), h('p', null, about), ...body);
 
 function rollupTool() {
   const out = h('span', { class: 'ws-result', role: 'status' });
   return tool(
     'Totals of use',
     'The Overview’s totals are worked out every hour. This does it now, for today.',
-    h('div', { class: 'ws-actions' }, act('Work out totals now', async () => {
+    h('div', { class: 'ws-buttons' }, act('Work out totals now', async () => {
       out.textContent = 'Working…';
       try {
         const r = await post('/api/counts/rollup');
@@ -49,7 +50,7 @@ function exportTool() {
   return tool(
     'Export suggestions',
     'Approved suggestions wait here until they are taken into the dictionary’s data. Download them, add them to the data, then mark them as exported.',
-    h('div', { class: 'ws-actions' }, h('a', { class: 'btn', href: '/api/workspace/suggestions?status=approved&format=json', download: '' }, 'Download the approved (JSON)'), act('Check only', check), twice('Mark as exported', 'Mark every approved one as exported?', async () => {
+    h('div', { class: 'ws-buttons' }, h('a', { class: 'ws-secondary', href: '/api/workspace/suggestions?status=approved&format=json', download: '' }, 'Download the approved (JSON)'), act('Check only', check), twice('Mark as exported', 'Mark every approved one as exported?', async () => {
       const r = await post('/api/workspace/suggestions/exported', { apply: true });
       out.textContent = `${num(r.exported)} marked as exported.`;
     })),
@@ -63,7 +64,7 @@ function pruneTool() {
   return tool(
     'Old search counts',
     'Searches are counted per word and day and kept until deleted. Labels and notes on words stay.',
-    h('div', { class: 'ws-actions' }, h('span', null, 'Older than'), days, twice('Delete the counts', 'Delete them for good?', async () => {
+    h('div', { class: 'ws-buttons' }, h('span', null, 'Older than'), days, twice('Delete the counts', 'Delete them for good?', async () => {
       const r = await post('/api/workspace/searches/prune', { days: Number(days.value) });
       out.textContent = `${num(r.deleted)} rows from before ${r.before} deleted.`;
     })),
@@ -102,18 +103,18 @@ function runs() {
 export async function toolsPane() {
   const site = await get('/api/health');
   const list = runs();
-  return h(
-    'div',
-    { class: 'ws-work' },
-    head('Tools', `v${site.version.replace('+', '.')} on ${site.env}`),
-    rollupTool(),
-    exportTool(),
-    pruneTool(),
-    tool(
+  return pane(
+    'ws-tools',
+    [
+    hero('Tools', 'Tools', 'The jobs that are run by hand.', `v${site.version.replace('+', '.')} on ${site.env}`),
+    block('On this site', rollupTool(), exportTool(), pruneTool()),
+    block('On GitHub', tool(
       'Database',
       'Migrations are never applied by a deploy, since beta and live share one database. The Database workflow lists the ones not yet applied, and applies them when “apply” is ticked; its task “grant” makes the first owner.',
-      h('div', { class: 'ws-actions' }, h('a', { class: 'btn', href: `${ACTIONS}/workflows/database.yml`, target: '_blank', rel: 'noopener' }, 'Open the Database workflow'), h('a', { class: 'btn', href: `${ACTIONS}/workflows/deploy.yml`, target: '_blank', rel: 'noopener' }, 'Deploys'), h('a', { class: 'btn', href: `${ACTIONS}/workflows/apps.yml`, target: '_blank', rel: 'noopener' }, 'Apps'))
-    ),
-    h('section', { class: 'ws-block' }, h('h2', { class: 'ws-block-title' }, 'Recent runs on GitHub'), h('div', { class: 'ws-actions' }, act('Ask again', () => list.draw())), list.el)
+      h('div', { class: 'ws-buttons' }, h('a', { class: 'ws-secondary', href: `${ACTIONS}/workflows/database.yml`, target: '_blank', rel: 'noopener' }, 'Open the Database workflow'), h('a', { class: 'ws-secondary', href: `${ACTIONS}/workflows/deploy.yml`, target: '_blank', rel: 'noopener' }, 'Deploys'), h('a', { class: 'ws-secondary', href: `${ACTIONS}/workflows/apps.yml`, target: '_blank', rel: 'noopener' }, 'Apps'))
+    )),
+    block('Recent runs on GitHub', h('div', { class: 'ws-card' }, list.el, h('div', { class: 'ws-buttons' }, act('Ask again', () => list.draw()))))
+    ],
+    { narrow: true }
   );
 }

@@ -131,6 +131,8 @@ test('the sections each level has, and the small parts the panes share', async (
   assert.equal(sectionsFor('owner').length, 11);
   assert.equal(sectionFor('tools', 'editor'), 'overview');
   assert.equal(sectionFor('tools', 'admin'), 'tools');
+  const path = /^\/(?!\/)[^\\]*$/;
+  assert.ok(path.test('/definition/itna') && !path.test('//evil.example') && !path.test('https://evil.example'), 'a return address is a path of this site');
   const { stateOf, toInput, fromInput } = await import('../app/js/workspace/notices.js');
   const n = { announce_at: 50, starts_at: 100, ends_at: 200 };
   assert.deepEqual([10, 60, 150, 200].map((now) => stateOf(n, now)), ['Scheduled', 'Announced', 'Showing', 'Over']);

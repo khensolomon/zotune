@@ -21,3 +21,22 @@ export function rememberWord(word, gloss = '') {
     /* Storage blocked: nothing to remember. */
   }
 }
+
+/** Takes one word off the list; returns what is left. */
+export function removeRecent(word) {
+  const list = recentWords().filter((r) => r.word !== word);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list));
+  } catch {
+    /* Storage blocked: there was nothing kept. */
+  }
+  return list;
+}
+
+export function clearRecent() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* Storage blocked: there was nothing kept. */
+  }
+}

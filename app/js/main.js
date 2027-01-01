@@ -79,7 +79,8 @@ async function render({ path }) {
   homeField = null;
 
   header.setActive(v.nav ?? null);
-  footer.hidden = v.layout === 'home';
+  // The workspace fills the window: the site's header and footer give way (app.css).
+  document.body.dataset.layout = v.layout ?? 'page';
   if (v.layout === 'definition') showBar(params.word ?? '', { hint: !params.word, cycle: !params.word });
   else {
     bar.hidden = true;
@@ -89,7 +90,7 @@ async function render({ path }) {
   view.replaceChildren();
   const ctx = {
     setTitle: (t) => {
-      document.title = t ? `${t} — zotune` : 'zotune';
+      document.title = t ? `${t} — Zotune` : 'Zotune: Zolai–English dictionary';
     },
     registerField: (f) => {
       homeField = f;
@@ -133,9 +134,12 @@ if (!bridge) showNotices(view);
 
 // "/" focuses search from anywhere outside a text field.
 document.addEventListener('keydown', (e) => {
-  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  // "/" outside a text field, or Ctrl K / ⌘ K from anywhere, as MyOrdbok.
+  const combo = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k';
+  const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey;
+  if (!combo && !slash) return;
   const t = e.target;
-  if (t.closest?.('input, textarea, [contenteditable="true"]')) return;
+  if (slash && t.closest?.('input, textarea, select, [contenteditable="true"]')) return;
   const f = barField ?? homeField;
   if (!f) return;
   e.preventDefault();

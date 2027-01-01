@@ -1,87 +1,89 @@
-// Contributions (?s=contributions): suggested changes to the dictionary.
-// A member sees their own and may withdraw one that waits; editors see
-// everyone's and approve or reject, with a note the author reads.
-// Nothing here changes the dictionary: an approved suggestion waits for
-// its data (Tools, Export).
+// Contributions (?s=contributions): suggested changes to the dictionary, as
+// a list. A member sees their own and may withdraw one that waits; editors
+// see everyone's and approve or decline, with a note the author reads.
+// Nothing here changes the dictionary: an approved suggestion waits for its
+// data (Tools, Export).
 
 import { h } from '../dom.js';
 import { get, post } from '../api.js';
 import { ago } from './format.js';
-import { act, chips, head, loader, wordLink } from './ui.js';
+import { box, listPanes, pair, segments, who } from './frame.js';
+import { act, definitionHref, twice } from './ui.js';
 
-const STATUS = [
+const FILTERS = [
   ['pending', 'Waiting'],
   ['approved', 'Approved'],
-  ['rejected', 'Rejected'],
-  ['withdrawn', 'Withdrawn'],
-  ['exported', 'Exported'],
+  ['rejected', 'Declined'],
   ['all', 'All']
 ];
+const STATUS = { pending: 'waiting', approved: 'approved', rejected: 'declined', withdrawn: 'withdrawn', exported: 'in the data' };
 const FIELD_NAMES = { word: 'Zolai word', pos: 'Kind of word', gloss: 'Meaning in English', definition: 'Explanation', exampleZo: 'Example in Zolai', exampleEn: 'The example in English', note: 'For the reviewer', sense: 'Meaning changed' };
-const STATUS_NAMES = Object.fromEntries(STATUS);
 
-function card(s, me, reviews, redraw) {
-  const mine = s.by?.id === me.id;
-  const note = h('input', { type: 'text', class: 'ws-input', placeholder: 'A note for the author (optional)', maxlength: 500, 'aria-label': 'A note for the author' });
-  const review = (decision) => act(decision === 'approve' ? 'Approve' : 'Reject', async () => {
-    await post(`/api/workspace/suggestions/${s.id}/review`, { decision, note: note.value.trim() });
-    redraw();
-  }, decision === 'approve' ? 'btn primary' : 'btn');
-  return h(
-    'article',
-    { class: 'ws-card' },
-    h('header', null, wordLink(s.word), h('span', { class: s.status === 'rejected' ? 'ws-pill is-bad' : 'ws-pill' }, STATUS_NAMES[s.status] ?? s.status)),
-    h('p', { class: 'ws-quiet' }, s.entry_id ? 'A change to this entry' : 'A new word', ' · ', mine ? 'you' : (s.by?.name ?? 'Former member'), ' · ', ago(s.created_at)),
-    h('dl', { class: 'ws-facts' }, Object.entries(s.fields).filter(([k]) => k !== 'word').flatMap(([k, v]) => [h('dt', null, FIELD_NAMES[k] ?? k), h('dd', null, v)])),
-    s.review ? h('p', { class: 'ws-quiet' }, `${STATUS_NAMES[s.status] ?? s.status} ${ago(s.review.at)}${s.review.by ? ` by ${s.review.by}` : ''}`, s.review.note ? `: “${s.review.note}”` : '') : null,
-    s.status === 'pending' && reviews && !mine ? h('div', { class: 'ws-actions' }, note, review('approve'), review('reject')) : null,
-    s.status === 'pending' && mine
-      ? h('div', { class: 'ws-actions' }, act('Withdraw', async () => {
-          await post(`/api/workspace/suggestions/${s.id}/withdraw`);
-          redraw();
-        }))
-      : null
-  );
-}
-
-export async function contributionsPane(me) {
-  let status = 'pending';
-  let onlyMine = false;
-  const first = await get('/api/workspace/suggestions', { status });
+export async function contributionsPanes(root, me, changed) {
+  const q = { status: 'pending', mine: false };
+  const first = await get('/api/workspace/suggestions', { status: q.status });
   const reviews = first.reviews;
-  const list = loader(async (redraw) => {
-    const data = await get('/api/workspace/suggestions', { status, mine: onlyMine ? 1 : '' });
-    const nodes = data.suggestions.map((s) => card(s, me, reviews, redraw));
-    let last = data.suggestions.at(-1)?.id;
-    const more = h('button', { type: 'button', class: 'btn', hidden: !data.more }, 'Show more');
-    more.addEventListener('click', async () => {
-      const next = await get('/api/workspace/suggestions', { status, mine: onlyMine ? 1 : '', before: last });
-      more.before(...next.suggestions.map((s) => card(s, me, reviews, redraw)));
-      last = next.suggestions.at(-1)?.id;
-      more.hidden = !next.more;
-    });
-    const total = Object.values(data.counts).reduce((a, n) => a + n, 0);
-    return [
-      chips('Show', STATUS.map(([id, label]) => [id, label, id === 'all' ? total : (data.counts[id] ?? 0)]), status, (v) => {
-        status = v;
-        redraw();
+  const list = listPanes(root, {
+    title: reviews ? 'Suggestions' : 'Contributions',
+    search: null,
+    empty: 'Nothing here. Open a word and choose “Improve this entry” to suggest a change.',
+    controls: [
+      segments('Show', FILTERS, q.status, (v) => {
+        q.status = v;
+        list.reload();
       }),
-      nodes.length ? nodes : h('p', { class: 'empty' }, status === 'pending' ? 'Nothing waiting.' : 'Nothing here.'),
-      more
-    ];
+      reviews
+        ? segments('Whose', [[false, 'Everyone’s'], [true, 'Mine']], q.mine, (v) => {
+            q.mine = v;
+            list.reload();
+          })
+        : null
+    ],
+    load: async ({ after }) => {
+      const data = await get('/api/workspace/suggestions', { status: q.status, mine: q.mine ? 1 : '', before: after?.id ?? '' });
+      const total = q.status === 'all' ? Object.values(data.counts).reduce((a, n) => a + n, 0) : (data.counts[q.status] ?? 0);
+      return { items: data.suggestions, more: data.more, note: String(total) };
+    },
+    row: (s) => ({ word: s.word, time: ago(s.created_at), sub: `${s.entry_id ? 'A change' : 'A new word'} · ${STATUS[s.status] ?? s.status}${reviews ? ` · ${s.by?.name ?? 'Former member'}` : ''}` }),
+    show: (s, api) => {
+      const mine = s.by?.id === me.id;
+      const done = async () => {
+        await api.reload();
+        changed();
+      };
+      const note = h('textarea', { rows: 3, maxlength: 500 });
+      const review = (decision, label, cls) => act(label, async () => {
+        await post(`/api/workspace/suggestions/${s.id}/review`, { decision, note: note.value.trim() });
+        await done();
+      }, cls);
+      return {
+        crumb: s.word,
+        out: s.entry_id ? ['Open the entry', definitionHref(s.word)] : null,
+        work: h(
+          'div',
+          { class: 'ws-item' },
+          h('h2', { lang: 'ctd' }, s.word),
+          h('div', { class: 'ws-entry' }, h('div', { class: 'ws-type' }, s.entry_id ? 'A change to this entry' : 'A new word'), Object.entries(s.fields).map(([k, v]) => h('div', { class: 'ws-line' }, h('span', null, FIELD_NAMES[k] ?? k), h('span', null, v)))),
+          s.review?.note ? h('blockquote', { class: 'ws-answer' }, h('b', null, `The reviewer${s.review.by ? `, ${s.review.by}` : ''}`), h('p', { class: 'ws-message' }, s.review.note)) : null
+        ),
+        inspector: [
+          box('Suggested by', who(s.by ?? { name: 'Former member' }), h('p', { class: 'ws-quiet' }, ago(s.created_at))),
+          box(
+            'Progress',
+            h('ul', { class: 'ws-track' }, h('li', { 'data-done': '' }, 'Sent'), h('li', { 'data-done': s.review ? '' : null }, s.status === 'rejected' ? 'Declined' : s.status === 'withdrawn' ? 'Withdrawn' : 'Approved by an editor'), h('li', { 'data-done': s.status === 'exported' ? '' : null }, 'In the dictionary’s data')),
+            s.review ? pair('Reviewed', ago(s.review.at)) : null
+          ),
+          s.status === 'pending' && reviews && !mine ? box('Review', h('label', { class: 'ws-field' }, 'A note for the author (optional)', note), h('div', { class: 'ws-buttons' }, review('approve', 'Approve', 'ws-primary'), review('reject', 'Decline', 'ws-secondary'))) : null,
+          s.status === 'pending' && mine
+            ? box('Yours', h('p', { class: 'ws-quiet' }, 'It waits for an editor. Until then it can be taken back.'), h('div', { class: 'ws-buttons' }, twice('Withdraw', 'Withdraw it?', async () => {
+                await post(`/api/workspace/suggestions/${s.id}/withdraw`);
+                await done();
+              })))
+            : null
+        ]
+      };
+    },
+    foot: h('p', { class: 'ws-list-foot' }, h('a', { href: '/workspace/entry/new' }, 'Suggest a new word'))
   });
-  const whose = reviews
-    ? chips('Whose', [[false, 'Everyone’s'], [true, 'Mine']], onlyMine, (v) => {
-        onlyMine = v;
-        list.draw();
-      })
-    : null;
-  return h(
-    'div',
-    { class: 'ws-work' },
-    head('Contributions', reviews ? 'Suggestions to review, and your own' : 'Your suggestions'),
-    h('p', { class: 'ws-quiet' }, 'Open any word and choose “Improve this entry”, or ', h('a', { href: '/workspace/entry/new' }, 'suggest a new word'), '. Each is checked by an editor before it reaches the dictionary.'),
-    whose,
-    list.el
-  );
+  return list.panes;
 }

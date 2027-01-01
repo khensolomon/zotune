@@ -6,7 +6,8 @@
 import { h } from '../dom.js';
 import { data } from '../search-client.js';
 import { used } from '../used.js';
-import { head } from './ui.js';
+import { pane } from './frame.js';
+import { block, hero } from './ui.js';
 
 const capital = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const stat = (value, label) => h('div', { class: 'stat' }, h('b', null, String(value)), h('span', null, label));
@@ -65,11 +66,10 @@ export async function offlinePane() {
   const box = h('div', null);
   const draw = async () => box.replaceChildren(offlineBlock(await data.info(), draw));
   await draw();
-  return h(
-    'div',
-    { class: 'ws-work' },
-    head('Offline copy'),
-    h('p', { class: 'ws-quiet' }, 'The dictionary is kept on this device, so words are found without a connection. Example sentences and the English lexicon are larger and are downloaded only when asked for. Likes, answers and suggestions wait on the device and are sent when a connection is back.'),
-    box
+  box.className = 'ws-card';
+  return pane(
+    'ws-offline',
+    [hero('Offline copy', 'The dictionary on this device', 'Words are found without a connection. Example sentences and the English lexicon are larger and are downloaded only when asked for. Likes, answers and suggestions wait on the device and are sent when a connection is back.'), block('On this device', box)],
+    { narrow: true }
   );
 }

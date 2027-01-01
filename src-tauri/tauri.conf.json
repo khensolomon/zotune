@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "zotune",
   "mainBinaryName": "zotune",
-  "version": "26.12.31",
+  "version": "27.1.1",
   "identifier": "com.zotune.app",
   "build": {
     "frontendDist": "../dist/web",
@@ -55,11 +55,11 @@
     },
     "android": {
       "minSdkVersion": 26,
-      "versionCode": 9
+      "versionCode": 10
     },
     "iOS": {
       "minimumSystemVersion": "16.4",
-      "bundleVersion": "9"
+      "bundleVersion": "10"
     }
   },
   "plugins": {

@@ -41,8 +41,8 @@ function content() {
       { class: 'you-group you-links', 'aria-label': 'zotune' },
       h('a', { href: '/settings' }, 'Settings'),
       h('a', { href: '/about' }, 'About'),
-      h('a', { href: '/privacy' }, 'Privacy'),
-      h('a', { href: '/terms' }, 'Terms')
+      h('a', { href: '/credits' }, 'Credits'),
+      h('a', { href: '/contact' }, 'Contact')
     )
   ];
 }

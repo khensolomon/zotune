@@ -5,6 +5,10 @@
  * and nothing about who asked.
  *
  *   POST /api/searches                      { term, found }: counted for today (UTC)
+ *   GET  /api/searches/popular              the 12 words found most in the last 7 days, for
+ *                                           the home page; kept for ten minutes. Only words the
+ *                                           dictionary has, looked up on at least two days or
+ *                                           three times, so one reader's lookups never show
  *   GET  /api/workspace/searches            editors: ?show=missed|found|all (missed: never
  *                                           found in the period), ?days=1|7|30|90|0 (0: all
  *                                           kept), ?q= (contains), ?order=hits|recent|az,
@@ -62,6 +66,21 @@ export async function searched(request, env) {
     .bind(today(), term, data.found ? 1 : 0)
     .run();
   return json({ ok: true });
+}
+
+/**
+ * GET /api/searches/popular
+ * @param {{ APP: D1Database }} env
+ */
+export async function popular(env) {
+  const since = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  const { results } = await env.APP.prepare(
+    `SELECT c.term AS term, sum(c.hits) AS hits FROM search_counts c LEFT JOIN search_marks m ON m.term = c.term
+     WHERE c.day >= ?1 AND c.found = 1 AND m.label IS NULL GROUP BY c.term HAVING count(*) >= 2 OR sum(c.hits) >= 3 ORDER BY hits DESC, c.term LIMIT 12`
+  )
+    .bind(since)
+    .all();
+  return json({ words: results.map((r) => ({ term: String(r.term) })) }, { cache: 600 });
 }
 
 /**

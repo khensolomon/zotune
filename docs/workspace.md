@@ -18,7 +18,25 @@ the level again on every request, read from the database each time.
 | Settings | `?s=settings` | Admin, owner | The site's switches, each in effect as soon as it is chosen |
 | Tools | `?s=tools` | Admin, owner | Totals now, export of approved suggestions, old search counts, the workflows on GitHub |
 
-Signed out, the page shows the sign-in card and returns to `/workspace`.
+## Layout
+
+The workspace is laid out and drawn as MyOrdbok's (`app/js/workspace/frame.js`):
+it fills the window, and the site's header and footer give way.
+
+| Part | What it is |
+|---|---|
+| Rail | The sections as icons, or icons and names (the arrow at its foot; kept per device). Folded, a name shows beside its icon at once |
+| List | A section with a list (Contributions, Ratings, Searches, Comments, Members, the admins' Inbox): its filters, a search field and the rows |
+| Work area | The row opened |
+| Inspector | What is known about it, and what can be done to it |
+| One pane | Overview, Offline copy, Notices, Settings, Tools and a member's own Inbox are the rail and one pane of blocks and cards |
+
+Under 1000px the inspector sits under the work area. On a phone the rail is a
+floating bar (the logo, the section's name, and the member's face opening
+the sections as a menu), and a row opens over its list, with a way back.
+
+Signed out, the page shows the sign-in card and returns to `/workspace`, or
+to the path in `?return=` (a path of this site only).
 
 ## Who changes what
 

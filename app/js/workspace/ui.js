@@ -4,58 +4,12 @@ import { h } from '../dom.js';
 
 export const message = (err) => (err instanceof Error ? err.message : String(err));
 
-/** A pane's head: its title, and a quiet line beside it. */
-export const head = (title, note = null) => h('header', { class: 'ws-head' }, h('h1', null, title), note ? h('p', { class: 'ws-quiet' }, note) : null);
-
-/**
- * Filter chips: `items` are [value, label, count?]; `pick(value)` is called
- * on a click and the chips redraw themselves.
- */
-export function chips(label, items, current, pick) {
-  const nav = h('nav', { class: 'ws-filters', 'aria-label': label });
-  const draw = (now) =>
-    nav.replaceChildren(
-      ...items.map(([value, text, count]) => {
-        const b = h('button', { type: 'button', 'aria-pressed': String(value === now) }, text, count === undefined ? null : h('small', null, String(count)));
-        b.addEventListener('click', () => {
-          draw(value);
-          pick(value);
-        });
-        return b;
-      })
-    );
-  draw(current);
-  return nav;
-}
-
-/** A button that asks once more before it acts: the second click does it. */
-export function twice(label, sure, run, cls = 'btn ws-danger') {
-  const b = h('button', { type: 'button', class: cls }, label);
-  let armed = false;
-  b.addEventListener('click', async () => {
-    if (!armed) {
-      armed = true;
-      b.textContent = sure;
-      return;
-    }
-    b.disabled = true;
-    try {
-      await run();
-    } finally {
-      b.disabled = false;
-      armed = false;
-      b.textContent = label;
-    }
-  });
-  return b;
-}
-
 /** A button that runs `run` and says the failure beside itself. */
-export function act(label, run, cls = 'btn') {
+export function act(label, run, cls = 'ws-secondary') {
   const b = h('button', { type: 'button', class: cls }, label);
   b.addEventListener('click', async () => {
     b.disabled = true;
-    b.nextElementSibling?.classList.contains('ws-fault') && b.nextElementSibling.remove();
+    if (b.nextElementSibling?.classList.contains('ws-fault')) b.nextElementSibling.remove();
     try {
       await run();
     } catch (err) {
@@ -67,19 +21,42 @@ export function act(label, run, cls = 'btn') {
   return b;
 }
 
-/** A list that loads itself: `load()` returns the nodes; failures are shown in place. */
+/** A button that asks once more before it acts: the second click does it. */
+export function twice(label, sure, run, cls = 'ws-danger is-quiet') {
+  let armed = false;
+  const b = act(label, async () => {
+    if (!armed) {
+      armed = true;
+      b.textContent = sure;
+      setTimeout(() => {
+        armed = false;
+        if (b.isConnected) b.textContent = label;
+      }, 4000);
+      return;
+    }
+    armed = false;
+    b.textContent = label;
+    await run();
+  }, cls);
+  return b;
+}
+
+/** A block that loads itself: `load(redraw)` returns the nodes; failures are shown in place. */
 export function loader(load) {
-  const box = h('div', { class: 'ws-list' }, h('p', { class: 'ws-quiet' }, 'Loading…'));
+  const box = h('div', { class: 'ws-cards' }, h('p', { class: 'ws-quiet' }, 'Loading…'));
   const draw = async () => {
     try {
       const nodes = await load(draw);
       box.replaceChildren(...[nodes].flat(Infinity).filter(Boolean));
     } catch (err) {
-      box.replaceChildren(h('p', { class: 'loading-note is-error', role: 'alert' }, message(err)));
+      box.replaceChildren(h('p', { class: 'ws-fault', role: 'alert' }, message(err)));
     }
   };
   draw();
   return { el: box, draw };
 }
 
-export const wordLink = (word) => (word ? h('a', { class: 'ws-word', href: `/definition/${encodeURIComponent(word)}`, lang: 'ctd' }, word) : h('span', { class: 'ws-word' }, '—'));
+export const block = (title, ...body) => h('section', { class: 'ws-block' }, h('h2', { class: 'ws-block-title' }, title), ...body);
+export const hero = (kicker, title, sub = null, side = null) => h('header', { class: 'ws-hero' }, h('div', null, h('p', { class: 'ws-hero-kicker' }, kicker), h('h1', { class: 'ws-hero-title' }, title), sub ? h('p', { class: 'ws-hero-sub' }, sub) : null), side ? h('p', { class: 'ws-hero-date' }, side) : null);
+export const tile = (label, value, sub = null, href = null, subClass = '') => h(href ? 'a' : 'div', { class: 'ws-tile', href }, h('span', { class: 'ws-tile-label' }, label), h('span', { class: 'ws-tile-value' }, value), h('span', { class: `ws-tile-sub ${subClass}` }, sub ?? ''));
+export const definitionHref = (word) => `/definition/${encodeURIComponent(word)}`;

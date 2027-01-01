@@ -216,3 +216,13 @@ test('a deleted account takes what the member gave; reviewed suggestions stay as
   assert.equal(s.count('suggestions', "user_id = 0 AND status = 'approved'"), 1);
   assert.equal((await (await s.get('Edith', 'workspace/suggestions?status=approved')).json()).suggestions[0].by.name, 'Former member');
 });
+
+test('the home page gets the words found most this week, never one reader\'s single lookup', async () => {
+  const s = await site();
+  for (let i = 0; i < 3; i++) await s.post(null, 'searches', { term: 'itna', found: true });
+  await s.post(null, 'searches', { term: 'lungdam', found: true });
+  for (let i = 0; i < 5; i++) await s.post(null, 'searches', { term: 'zzyx', found: false });
+  const res = await s.get(null, 'searches/popular');
+  assert.equal(res.headers.get('cache-control'), 'public, max-age=600');
+  assert.deepEqual((await res.json()).words, [{ term: 'itna' }]);
+});

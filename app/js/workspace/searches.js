@@ -1,89 +1,85 @@
 // Searches (?s=searches), for editors: the words looked up, to find what
-// the dictionary lacks. A word never found is labelled: to add, a
-// misspelling, or noise; the default list holds what is still to be sorted
-// and what is to add. Nothing says who searched.
+// the dictionary lacks, as a list. A word never found is labelled: to add,
+// a misspelling, or noise; the list opens on what is still to be sorted and
+// what is to add. Nothing says who searched.
 
 import { h } from '../dom.js';
 import { get, post } from '../api.js';
 import { num } from './format.js';
-import { act, chips, head, loader, wordLink } from './ui.js';
+import { box, listPanes, pair, segments } from './frame.js';
+import { act, definitionHref } from './ui.js';
 
-const SHOW = [
-  ['missed', 'Not found'],
-  ['found', 'Found'],
-  ['all', 'All']
-];
-const DAYS = [
-  [1, 'Today'],
-  [7, '7 days'],
-  [30, '30 days'],
-  [90, '90 days'],
-  [0, 'All kept']
-];
 const LABELS = [
-  ['open', 'To sort or add'],
-  ['none', 'Not sorted'],
   ['add', 'To add'],
-  ['misspelling', 'Misspellings'],
-  ['noise', 'Noise'],
-  ['all', 'Every label']
+  ['misspelling', 'Misspelling'],
+  ['noise', 'Noise']
 ];
-const LABEL_NAMES = { add: 'To add', misspelling: 'Misspelling', noise: 'Noise' };
+const LABEL_NAMES = Object.fromEntries(LABELS);
 
-export async function searchesPane() {
-  const q = { show: 'missed', days: 30, label: 'open', q: '', order: 'hits' };
-  const list = loader(async (redraw) => {
-    const data = await get('/api/workspace/searches', q);
-    const row = (w) => {
-      const mark = (label) => act(label === null ? 'Clear' : LABEL_NAMES[label], async () => {
-        await post('/api/workspace/searches/mark', { terms: [w.term], label });
-        redraw();
-      }, w.label === label ? 'btn is-on' : 'btn');
-      return h(
-        'li',
-        { class: 'ws-card ws-search-row' },
-        h('header', null, w.found ? wordLink(w.term) : h('span', { class: 'ws-word', lang: 'ctd' }, w.term), h('span', { class: 'ws-quiet' }, `${num(w.hits)} ${w.hits === 1 ? 'search' : 'searches'} on ${num(w.days)} ${w.days === 1 ? 'day' : 'days'}, last ${w.last}`)),
-        w.note ? h('p', { class: 'ws-quiet' }, `Note: ${w.note}`) : null,
-        w.found
-          ? null
-          : h('div', { class: 'ws-actions' }, mark('add'), mark('misspelling'), mark('noise'), w.label ? mark(null) : null, h('a', { class: 'btn', href: `/workspace/entry/new?word=${encodeURIComponent(w.term)}` }, 'Suggest this word'))
-      );
-    };
-    let offset = data.words.length;
-    const rows = h('ul', { class: 'ws-rows-plain' }, data.words.map(row));
-    const more = h('button', { type: 'button', class: 'btn', hidden: !data.more }, 'Show more');
-    more.addEventListener('click', async () => {
-      const next = await get('/api/workspace/searches', { ...q, offset });
-      rows.append(...next.words.map(row));
-      offset += next.words.length;
-      more.hidden = !next.more;
+export async function searchesPanes(root) {
+  const q = { show: 'missed', days: 30, label: 'open', order: 'hits' };
+  const select = (name, options) => {
+    const s = h('select', { class: 'ws-pick', 'aria-label': name }, options.map(([v, text]) => h('option', { value: v, selected: String(q[name]) === String(v) }, text)));
+    s.addEventListener('change', () => {
+      q[name] = s.value;
+      list.reload();
     });
-    return [
-      h('p', { class: 'ws-quiet' }, `${num(data.total.words)} ${data.total.words === 1 ? 'word' : 'words'}, ${num(data.total.hits)} searches. `, h('a', { href: `/api/workspace/searches?${new URLSearchParams({ ...q, format: 'csv' })}`, download: '' }, 'Download as CSV')),
-      data.words.length ? rows : h('p', { class: 'empty' }, 'No word matches. Lookups are counted from the website, while Send usage counts is on.'),
-      more
-    ];
-  });
-  const set = (key) => (v) => {
-    q[key] = v;
-    if (key === 'show') q.label = v === 'missed' ? 'open' : 'all';
-    list.draw();
+    return s;
   };
-  const find = h('input', { type: 'search', placeholder: 'Contains…', 'aria-label': 'Words that contain', autocomplete: 'off' });
-  const form = h('form', { class: 'ws-search', role: 'search' }, find, h('button', { type: 'submit', class: 'btn' }, 'Find'));
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    set('q')(find.value.trim());
+  const label = select('label', [['open', 'To sort, or to add'], ['none', 'Not sorted yet'], ['add', 'To add'], ['misspelling', 'Misspellings'], ['noise', 'Noise'], ['all', 'Every label']]);
+  const csv = h('a', { download: '' }, 'Download as CSV');
+  const list = listPanes(root, {
+    title: 'Searches',
+    search: 'Words that contain…',
+    empty: 'No word matches. Lookups are counted from the website, while Send usage counts is on.',
+    controls: [
+      segments('Show', [['missed', 'Not found'], ['found', 'Found'], ['all', 'All']], q.show, (v) => {
+        q.show = v;
+        q.label = v === 'missed' ? 'open' : 'all';
+        label.value = q.label;
+        label.hidden = v === 'found';
+        list.reload();
+      }),
+      segments('Period', [[1, 'Today'], [7, '7 days'], [30, '30 days'], [0, 'All']], q.days, (v) => {
+        q.days = v;
+        list.reload();
+      }),
+      label,
+      select('order', [['hits', 'Most searched first'], ['recent', 'Latest first'], ['az', 'A to Z']])
+    ],
+    load: async ({ q: contains, offset }) => {
+      const ask = { ...q, q: contains };
+      csv.href = `/api/workspace/searches?${new URLSearchParams({ ...ask, format: 'csv' })}`;
+      const data = await get('/api/workspace/searches', { ...ask, offset });
+      return { items: data.words, more: data.more, note: `${num(data.total.words)} words` };
+    },
+    row: (w) => ({ word: w.term, time: num(w.hits), sub: `${w.found ? 'found' : 'not found'} · ${num(w.days)} ${w.days === 1 ? 'day' : 'days'} · last ${w.last}${w.label ? ` · ${LABEL_NAMES[w.label].toLowerCase()}` : ''}` }),
+    show: (w, api) => {
+      const note = h('textarea', { rows: 3, maxlength: 500 });
+      note.value = w.note ?? '';
+      const mark = (data) => async () => {
+        await post('/api/workspace/searches/mark', { terms: [w.term], ...data });
+        await api.reload();
+      };
+      return {
+        crumb: w.term,
+        out: w.found ? ['Open the entry', definitionHref(w.term)] : ['Suggest this word', `/workspace/entry/new?word=${encodeURIComponent(w.term)}`],
+        work: h(
+          'div',
+          { class: 'ws-item' },
+          h('h2', { lang: 'ctd' }, w.term),
+          h('dl', { class: 'ws-facts' }, h('dt', null, 'Searches'), h('dd', null, num(w.hits)), h('dt', null, 'On'), h('dd', null, `${num(w.days)} ${w.days === 1 ? 'day' : 'days'}`), h('dt', null, 'First'), h('dd', null, w.first), h('dt', null, 'Latest'), h('dd', null, w.last), h('dt', null, 'In the dictionary'), h('dd', null, w.found ? 'Yes' : 'No: never found in this period')),
+          w.note ? h('blockquote', { class: 'ws-answer' }, h('b', null, 'Note'), h('p', { class: 'ws-message' }, w.note)) : null
+        ),
+        inspector: w.found
+          ? [box('Found', h('p', { class: 'ws-quiet' }, 'The dictionary has this word; nothing to sort.'))]
+          : [
+              box('What is it?', h('div', { class: 'ws-states' }, LABELS.map(([v, text]) => act(text, mark({ label: w.label === v ? null : v }), 'ws-state')).map((b, i) => (b.setAttribute('aria-pressed', String(w.label === LABELS[i][0])), b))), h('p', { class: 'ws-quiet' }, 'To add stays in the list; a misspelling or noise leaves it.')),
+              box('Note', h('label', { class: 'ws-field' }, 'For the other editors', note), h('div', { class: 'ws-buttons' }, act('Keep the note', () => mark({ note: note.value.trim() || null })())))
+            ]
+      };
+    },
+    foot: h('p', { class: 'ws-list-foot' }, csv)
   });
-  return h(
-    'div',
-    { class: 'ws-work' },
-    head('Searches', 'What readers look up'),
-    chips('Show', SHOW, q.show, set('show')),
-    chips('Period', DAYS, q.days, set('days')),
-    chips('Label', LABELS, q.label, set('label')),
-    chips('Order', [['hits', 'Most searched'], ['recent', 'Latest'], ['az', 'A to Z']], q.order, set('order')),
-    form,
-    list.el
-  );
+  return list.panes;
 }

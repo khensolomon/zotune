@@ -5,6 +5,8 @@
 import { h } from '../dom.js';
 import { get, post } from '../api.js';
 import { day } from './format.js';
+import { pane } from './frame.js';
+import { hero } from './ui.js';
 
 const ON_OFF = [
   ['on', 'On'],
@@ -64,7 +66,7 @@ function settingRow(key, known, stored, redraw) {
   const result = h('small', { class: 'ws-result', role: 'status' }, stored.updated_at ? `Changed ${day(stored.updated_at)}` : 'At its default');
   const choices = known.choices ?? ON_OFF;
   const buttons = choices.map(([value, label]) => {
-    const b = h('button', { type: 'button', 'aria-pressed': String(stored.value === value) }, label);
+    const b = h('button', { type: 'button', 'aria-current': String(stored.value === value) }, label);
     b.addEventListener('click', async () => {
       if (stored.value === value) return;
       result.textContent = 'Saving…';
@@ -77,23 +79,24 @@ function settingRow(key, known, stored, redraw) {
     });
     return b;
   });
-  return h('div', { class: 'ws-line' }, h('span', null, known.title, h('small', null, known.about), result), h('div', { class: 'seg', role: 'group', 'aria-label': known.title }, buttons));
+  return h('div', { class: 'ws-line' }, h('span', null, known.title, h('small', null, known.about), result), h('div', { class: 'ws-segments is-inline', role: 'group', 'aria-label': known.title }, buttons));
 }
 
 export async function settingsPane() {
-  const box = h('div', { class: 'ws-work ws-settings' });
+  const panes = pane('ws-settings', [], { narrow: true });
+  const box = panes[0].firstElementChild;
   const draw = (settings) => {
     const stored = new Map(settings.map((s) => [s.key, s]));
     const named = new Set(GROUPS.flatMap(([, keys]) => Object.keys(keys)));
     const unnamed = settings.filter((s) => !named.has(s.key));
     const parts = [
-      h('header', { class: 'ws-head' }, h('h1', null, 'Settings'), h('p', { class: 'ws-quiet' }, 'Each takes effect as soon as it is chosen, on beta and live alike.')),
+      hero('Settings', 'Settings', 'Each takes effect as soon as it is chosen, on beta and live alike.'),
       ...GROUPS.map(([title, keys]) =>
         h(
           'section',
           { class: 'ws-block' },
           h('h2', { class: 'ws-block-title' }, title),
-          h('div', { class: 'ws-lines' }, Object.entries(keys).map(([key, known]) => {
+          h('div', { class: 'ws-card ws-lines' }, Object.entries(keys).map(([key, known]) => {
             const s = stored.get(key);
             if (!s) throw new Error(`The site has no setting ${key}; the page and the Worker are of different versions.`);
             return settingRow(key, known, s, draw);
@@ -101,10 +104,10 @@ export async function settingsPane() {
         )
       ),
       // A setting the Worker knows and this page does not name yet is still shown, never hidden.
-      unnamed.length ? h('section', { class: 'ws-block' }, h('h2', { class: 'ws-block-title' }, 'Other'), h('div', { class: 'ws-lines' }, unnamed.map((s) => h('div', { class: 'ws-line' }, h('span', null, s.key, h('small', null, s.about)), h('code', null, JSON.stringify(s.value)))))) : null
+      unnamed.length ? h('section', { class: 'ws-block' }, h('h2', { class: 'ws-block-title' }, 'Other'), h('div', { class: 'ws-card ws-lines' }, unnamed.map((s) => h('div', { class: 'ws-line' }, h('span', null, s.key, h('small', null, s.about)), h('code', null, JSON.stringify(s.value)))))) : null
     ];
     box.replaceChildren(...parts.filter(Boolean));
   };
   draw((await get('/api/workspace/settings')).settings);
-  return box;
+  return panes;
 }

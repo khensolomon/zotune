@@ -44,12 +44,13 @@ export async function comments(request, env, parts) {
     const entry = new URL(request.url).searchParams.get('entry') ?? '';
     if (!ID.test(entry)) throw new AppError('bad_request', 'entry is an id of the dictionary');
     const { results } = await db
-      .prepare("SELECT c.id, c.body, c.created_at, c.user_id, u.name, u.avatar_url FROM comments c JOIN users u ON u.id = c.user_id WHERE c.entry_id = ?1 AND c.status = 'visible' ORDER BY c.id DESC LIMIT 200")
+      .prepare("SELECT c.id, c.body, c.created_at, c.user_id, u.name, u.avatar_url, u.role FROM comments c JOIN users u ON u.id = c.user_id WHERE c.entry_id = ?1 AND c.status = 'visible' ORDER BY c.id DESC LIMIT 200")
       .bind(entry)
       .all();
     return json({
       open: (await getSetting(env, 'comments.open')) === 'on',
-      comments: results.map((r) => ({ id: Number(r.id), body: String(r.body), at: Number(r.created_at), by: Number(r.user_id), name: String(r.name), avatar_url: r.avatar_url ?? null, mine: member !== null && Number(r.user_id) === member.id }))
+      comments: results.map((r) => ({ id: Number(r.id), body: String(r.body), at: Number(r.created_at), by: Number(r.user_id), name: String(r.name), avatar_url: r.avatar_url ?? null, editor: atLeast(String(r.role), 'editor'), mine: member !== null && Number(r.user_id) === member.id })),
+      me: member ? { name: member.name, avatar_url: member.avatar_url ?? null } : null
     });
   }
   if (request.method !== 'POST') throw new AppError('not_found', `No API route for ${request.method} ${new URL(request.url).pathname}`);
@@ -65,7 +66,7 @@ export async function comments(request, env, parts) {
     const recent = Number((await db.prepare('SELECT count(*) AS n FROM comments WHERE user_id = ?1 AND created_at > unixepoch() - 600').bind(member.id).first())?.n ?? 0);
     if (recent >= 10) throw new AppError('rate_limited', 'That is many comments in a short while. Try again in a few minutes.');
     const row = await db.prepare('INSERT INTO comments (user_id, entry_id, word, body) VALUES (?1, ?2, ?3, ?4) RETURNING id, created_at').bind(member.id, data.entryId, word, body).first();
-    return json({ comment: { id: Number(row?.id), body, at: Number(row?.created_at), by: member.id, name: member.name, avatar_url: member.avatar_url ?? null, mine: true } });
+    return json({ comment: { id: Number(row?.id), body, at: Number(row?.created_at), by: member.id, name: member.name, avatar_url: member.avatar_url ?? null, editor: atLeast(member.role, 'editor'), mine: true } });
   }
   const [id, what] = parts;
   if (!/^\d+$/.test(id) || parts.length !== 2) throw new AppError('not_found', `No API route for POST ${new URL(request.url).pathname}`);

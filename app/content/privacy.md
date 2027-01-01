@@ -1,8 +1,8 @@
 # Privacy
 
-Last updated 31 December 2026.
+Last updated 1 January 2027.
 
-Zotune is a Zolai–English dictionary. Reading and searching need no account.
+Zotune (zotune.com) is a free Zolai–English dictionary. This page says what Zotune keeps, what it receives when you sign in, how that is used, and how to have it deleted. Reading and searching need no account.
 
 ## On your device
 
@@ -20,13 +20,38 @@ A like, your helpful and correct answers and your suggestions are kept on your d
 
 A comment you write under a word is shown to everyone with your name, until you delete it or an editor hides it. A message you send from the Contact page is read by zotune's admins; signed in, the answer is shown in your Inbox, and otherwise you may leave an email address, which is used only to answer you.
 
-## Accounts
+## Accounts and signing in
 
-Reading and searching need no account. If you sign in, with Google, GitHub or Apple, zotune keeps what that provider says about you: your name, your picture, and your email address once the provider has verified it. The email is used only to recognise you when you sign in another way; it is not shown to other readers and not used for messages or marketing. An address Apple hides behind its relay is not kept.
+Reading and searching need no account. Signing in is optional, and is done with an account you already have at Google, GitHub or Apple. Zotune never sees your password.
 
-Signing in sets one cookie, `__Host-zo_session`, which keeps you signed in on this device for up to 30 days and is removed when you sign out. Zotune never sees your password.
+### What Zotune receives from Google, GitHub or Apple
 
-You can delete your account at any time, from the person button at the top of the page or from [Settings](/settings#account): your name, picture, email and sign-ins are removed from zotune at once, with your likes, answers, comments, messages and the suggestions not yet approved. An approved suggestion stays, without your name. What is kept on your device (bookmarks, likes, the dictionary) stays there until you clear it.
+When you sign in, the provider tells Zotune only this:
+
+- your name;
+- your profile picture (its address at the provider);
+- your email address, and whether the provider has verified it;
+- the number by which the provider identifies your account.
+
+From Google, Zotune asks for the `openid`, `email` and `profile` permissions and nothing else. It cannot read your mail, contacts, calendar, files or anything else in your Google account, and it never asks to.
+
+### How it is used
+
+- Your name and picture are shown to you, and beside the comments you write.
+- Your email address and the provider's account number are used only to recognise you when you sign in again, also when you sign in another way. The email is not shown to other readers and is not used for newsletters or marketing.
+- An address Apple hides behind its relay is not kept.
+
+### Who it is shared with
+
+Nobody. Zotune does not sell, rent or give what it receives from Google, GitHub or Apple to anyone, does not use it for advertising, and does not use it to train AI models. It is kept in Zotune's database at Cloudflare, which hosts the site, and is read only by Zotune's own software and its administrators.
+
+Zotune's use of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
+
+### How long it is kept, and deleting it
+
+It is kept for as long as you have an account. Signing in sets one cookie, `__Host-zo_session`, which keeps you signed in on this device for up to 30 days and is removed when you sign out.
+
+You can delete your account at any time, from the person button at the top of the page or from [Settings](/settings#account): your name, picture, email and sign-ins are removed from Zotune at once, with your likes, answers, comments, messages and the suggestions not yet approved. An approved suggestion stays, without your name. What is kept on your device (bookmarks, likes, the dictionary) stays there until you clear it. You can also ask for deletion from the [Contact](/contact) page, and withdraw Zotune's access in your Google, GitHub or Apple account's settings.
 
 ## Usage counts
 
@@ -44,6 +69,14 @@ Until 31 December 2026 the site could send usage statistics to Google Analytics 
 
 The site is served by Cloudflare. Like any host, Cloudflare processes each request to deliver the page and to protect the site from abuse.
 
-## More
+## Children
 
-Cookies and other storage are listed under [Cookies](/cookies). Questions can be sent from the [Contact](/contact) page or raised on [GitHub](https://github.com/khensolomon/zotune/issues).
+Zotune is a dictionary for everyone and asks no one's age. It does not knowingly keep personal information about children beyond what any member's account holds.
+
+## Changes
+
+When this page changes, the date at its top changes with it.
+
+## Contact
+
+Questions about privacy, and requests to see or delete what Zotune holds about you, can be sent from the [Contact](/contact) page or raised on [GitHub](https://github.com/khensolomon/zotune/issues). Cookies and other storage are listed under [Cookies](/cookies).

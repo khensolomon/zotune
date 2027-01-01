@@ -249,6 +249,15 @@ Built as MyOrdbok's is, piece by piece. In place now:
   Inbox, Offline copy, Searches, Comments, Members, Notices, Settings, Tools.
 - **Counting use** (`docs/usage.md`): the site's own, in Analytics Engine and D1.
 
+- **Words before scripts**: `app/index.html` says what Zotune is and links
+  to the privacy policy inside `<!--static-->`, and the build writes each
+  page of `app/content/` as a file with its text in it (`/privacy` is
+  `privacy.html`), for readers that run no scripts: link previews, and the
+  crawler that checks the site for Google's sign-in. The app draws the same
+  pages over them.
+- **Home**: under the search box, this device's recent words and the words
+  found most this week (`GET /api/searches/popular`).
+
 Next: linking the apps to an account; rate limits on the public routes.
 
 Planned pieces and what serves them:
