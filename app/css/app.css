@@ -189,7 +189,7 @@ img { display: block; }
   height: 100%;
   border-radius: 999px;
   background: var(--hover);
-  transition: transform 380ms var(--spring), width 380ms var(--spring), opacity 160ms ease;
+  transition: transform 220ms ease, width 220ms ease, opacity 160ms ease;
   pointer-events: none;
 }
 .nav a {
@@ -205,11 +205,8 @@ img { display: block; }
   font-size: 14px;
   transition: color 160ms ease;
 }
-.nav a .icon { width: 16px; height: 16px; transition: transform 260ms var(--spring); }
 .nav a:hover { color: var(--ink); }
-.nav a:hover .icon { transform: translateY(-1px) rotate(-6deg); }
 .nav a[aria-current='page'] { color: var(--ink); font-weight: 500; }
-.nav a[aria-current='page'] .icon { color: var(--puan); }
 
 .tools { display: flex; align-items: center; gap: 4px; margin-right: -8px; }
 .tool {
@@ -556,8 +553,10 @@ a.chip:hover { background: var(--hover); box-shadow: inset 0 0 0 1px var(--line-
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
 /* How a word is built */
-.build, .family, .roots { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 12px; background: var(--surface); }
-.build h2, .family h2, .english-list h2, .roots h2 { margin: 0; font-size: 14px; font-weight: 400; color: var(--muted); }
+/* Sections of an entry after its meanings: a heading that runs into a rule, then plain rows; no filled panels. */
+.build, .family, .roots { display: flex; flex-direction: column; gap: 14px; }
+.build h2, .family h2, .english-list h2, .roots h2 { display: flex; align-items: center; gap: 12px; margin: 0; font: 600 13px/1.4 var(--ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.build h2::after, .family h2::after, .roots h2::after { content: ''; flex: 1 1 24px; min-width: 24px; height: 1px; background: var(--line-2); }
 .parts { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .part {
   display: flex;
@@ -691,50 +690,29 @@ a.near-word:hover { background: var(--line); transform: translateY(-1px); }
   .near-group { flex-direction: column; gap: 6px; }
 }
 
-.meta { display: flex; flex-direction: column; gap: 4px; }
-.meta-line { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
-.meta-k { display: inline-block; min-width: 92px; margin-right: 8px; color: var(--faint); font-size: 13px; }
+/* What else is known of a meaning (subject, origin, where it was found): one quiet run of facts. */
+.meta { display: flex; flex-wrap: wrap; gap: 2px 20px; }
+.meta-line { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.meta-k { margin-right: 6px; color: var(--faint); font-size: 12px; letter-spacing: 0.03em; text-transform: uppercase; }
 
 /* Feedback: a panel of its own under each meaning, clearly not part of it */
-.sense-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 16px 14px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 45%, var(--bg));
-  transition: background 180ms ease, box-shadow 180ms ease;
-}
-.sense-foot:hover, .sense-foot:focus-within { background: var(--surface); box-shadow: 0 4px 14px rgba(31, 28, 25, 0.05); }
-.foot-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.foot-title { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
-.sense-foot .status { font-size: 12.5px; padding: 1px 10px 1px 8px; border-radius: 999px; background: var(--card); color: var(--body); }
+/* Under a meaning: its status and the two questions, as one quiet line.
+   The answers are small round buttons; the words are there for a screen
+   reader and as the buttons' titles. */
+.sense-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.foot-head { display: contents; }
+.foot-title { display: none; }
+.sense-foot .status { font-size: 13px; color: var(--muted); gap: 6px; }
 .sense-foot .status::before { width: 7px; height: 7px; }
-.feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
-.ask { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--body); }
-.ask-a { display: flex; gap: 6px; }
-.vote {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 0 14px 0 10px;
-  border: 0;
-  border-radius: 17px;
-  background: var(--card);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-  color: var(--body);
-  font-size: 14px;
-  cursor: pointer;
-  transition: background 140ms ease, color 140ms ease, transform 180ms var(--spring);
-}
-.vote .icon { width: 16px; height: 16px; }
-.vote:hover { background: var(--hover); color: var(--ink); transform: translateY(-1px); }
-.vote:hover .icon { transform: scale(1.12); }
-.vote .icon { transition: transform 180ms var(--spring); }
-.vote:active { transform: scale(0.95); }
-.vote-yes[aria-pressed='true'] { background: var(--ok); color: var(--on-accent); box-shadow: none; }
-.vote-no[aria-pressed='true'] { background: var(--bad); color: var(--on-accent); box-shadow: none; }
+.feedback { display: contents; }
+.ask { display: flex; align-items: center; gap: 6px; }
+.ask-a { display: flex; gap: 2px; }
+.vote { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--faint); font-size: 0; cursor: pointer; transition: background 140ms ease, color 140ms ease; }
+.vote .icon { width: 15px; height: 15px; }
+.vote:hover { background: var(--hover); color: var(--ink); }
+.vote:focus-visible { outline: 2px solid var(--puan); outline-offset: 1px; }
+.vote-yes[aria-pressed='true'] { background: color-mix(in srgb, var(--ok) 14%, var(--bg)); color: var(--ok); }
+.vote-no[aria-pressed='true'] { background: color-mix(in srgb, var(--bad) 12%, var(--bg)); color: var(--bad); }
 .thanks { font-size: 13px; color: var(--ok); }
 
 /* Word family and English matches */
@@ -838,7 +816,6 @@ a.card:hover { box-shadow: inset 0 0 0 1px var(--line-2), var(--shadow-field); }
   :root { --gutter: 16px; }
   .topbar { height: 52px; }
   .nav a { padding: 0 10px; }
-  .nav a:not([aria-current='page']) .label { display: none; }
   .searchbar-row { gap: 14px; padding: 8px var(--gutter); }
   .searchbar .logo-svg { height: 20px; }
   .home { padding-top: 72px; gap: 28px; }
@@ -1382,8 +1359,8 @@ a.ws-tile:hover::after, a.ws-tile:focus-visible::after { opacity: 1; transform: 
 .comments-input:hover { border-color: color-mix(in srgb, var(--puan) 35%, var(--line-2)); }
 /* Open: one line to start; the height then follows the lines written. */
 .comments-compose.is-open .comments-input { height: 44px; min-height: 44px; padding: 10px 14px; border-radius: 14px; border-color: var(--puan); box-shadow: 0 0 0 3px color-mix(in srgb, var(--puan) 14%, transparent); outline: none; }
-.comments-signin { display: flex; align-items: center; color: var(--muted); text-decoration: none; }
-.comments-signin:hover, .comments-signin:focus-visible { color: var(--puan); }
+.entry a.comments-signin { display: flex; align-items: center; color: var(--muted); text-decoration: none; }
+.entry a.comments-signin:hover, .entry a.comments-signin:focus-visible { color: var(--puan); }
 .comments-actions { display: none; align-items: center; justify-content: flex-end; gap: 8px; }
 .comments-compose.is-open .comments-actions { display: flex; }
 .comments-left { margin-right: auto; font-size: 12px; color: var(--muted); }

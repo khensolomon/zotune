@@ -45,7 +45,7 @@ function supportSection() {
     h('h2', { id: 'support-title' }, 'Support zotune'),
     h('p', null, 'Zotune is free to use and has no ads. If it helps you, you can support the work that keeps it growing: checking words, improving the data and keeping the site running.'),
     h('div', { class: 'support-actions' }, paypal, github),
-    h('p', { class: 'support-note' }, 'Not able to give? Answering “Is this meaning correct?” under any word helps just as much.')
+    h('p', { class: 'support-note' }, 'Not able to give? Answering “Correct?” under any word helps just as much.')
   );
 }
 

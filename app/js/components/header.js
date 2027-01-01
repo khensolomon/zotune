@@ -69,7 +69,8 @@ export function createHeader(root) {
   const progress = progressRing();
   const ring = progress.svg;
   const links = MENU.map((m) =>
-    h('a', { href: m.href, dataset: { key: m.key } }, icon(m.icon), h('span', { class: 'label' }, m.label))
+    // Plain words, as MyOrdbok's header: no icons.
+    h('a', { href: m.href, dataset: { key: m.key } }, h('span', { class: 'label' }, m.label))
   );
   const pill = h('span', { class: 'nav-pill', 'aria-hidden': 'true' });
   const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, pill, links);

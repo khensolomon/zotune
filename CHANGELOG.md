@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.01.13 — 2027-01-01
+
+- A quieter entry: meanings first, sections under a rule, small answers, one line of facts; plain words in the top navigation
+
 ### v27.01.01.12 — 2027-01-01
 
 - Corners as MyOrdbok's: the search field, buttons and chips are pills

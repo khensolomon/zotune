@@ -101,7 +101,7 @@ async function guide(root) {
           'section',
           { class: 'panel check' },
           h('h2', null, 'Help check the dictionary'),
-          h('p', null, 'Most meanings are drafts. If you speak Zolai, open one and answer “Is this meaning correct?”.'),
+          h('p', null, 'Most meanings are drafts. If you speak Zolai, open one and answer “Correct?”.'),
           h('div', { class: 'row' }, h('a', { class: 'btn', href: definitionPath(st.check.word) }, 'Check ', h('b', { lang: 'ctd' }, st.check.word)))
         )
       : null,
@@ -372,7 +372,7 @@ function feedback(sense, votes, about) {
     const buttons = choices.map(([value, label, glyph]) => {
       const b = h(
         'button',
-        { type: 'button', class: ['vote', `vote-${value}`], 'aria-pressed': String(votes[`${kind}:${sense.id}`] === value) },
+        { type: 'button', class: ['vote', `vote-${value}`], 'aria-pressed': String(votes[`${kind}:${sense.id}`] === value), 'aria-label': `${question} ${label}`, title: label },
         icon(glyph),
         label
       );
@@ -388,11 +388,11 @@ function feedback(sense, votes, about) {
   return h(
     'div',
     { class: 'feedback' },
-    group('correct', 'Is this meaning correct?', [
+    group('correct', 'Correct?', [
       ['yes', 'Yes', ICONS.check],
       ['no', 'No', ICONS.cross]
     ]),
-    group('helpful', 'Did it help you?', [
+    group('helpful', 'Helpful?', [
       ['yes', 'Yes', ICONS.up],
       ['no', 'No', ICONS.down]
     ]),
@@ -627,40 +627,6 @@ function infoTip(text, label = 'What does this mean?') {
   return { button, note };
 }
 
-/** The entry in one or two plain sentences: main meaning per part of speech, and how it is built. */
-function glance(entry, groups) {
-  const lines = [];
-  const meaningOf = (sense) => {
-    const terms = sense.terms.length ? sense.terms : sense.definition ? [sense.definition] : [];
-    const { shown } = fitGloss(terms, 30);
-    return h('em', null, shown.join(', '));
-  };
-  const parts = [];
-  // At most three parts of speech, so the sentence stays a glance.
-  const named = groups.slice(0, 3);
-  const rest = groups.length - named.length;
-  named.forEach((g, i) => {
-    const many = g.senses.length > 1 ? ` with ${g.senses.length} meanings, mainly` : ' meaning';
-    if (i === 0) parts.push(`${capital(article(g.type))} ${g.type}${many} `, meaningOf(g.senses[0]));
-    else parts.push(i === named.length - 1 && !rest ? '; and as ' : '; as ', `${article(g.type)} ${g.type}, `, meaningOf(g.senses[0]));
-  });
-  parts.push(rest ? `; and ${plural(rest, 'more part of speech', 'more parts of speech')}.` : '.');
-  lines.push(h('p', { class: 'glance-text' }, parts));
-  const build = entry.construction;
-  if (build?.parts?.length > 1) {
-    const pieces = joinNodes(
-      build.parts.map((p) => {
-        const g = p.terms?.[0] ?? p.gloss?.split(', ')[0];
-        return h('span', null, h('b', { lang: 'ctd' }, p.text), g ? ` (${g})` : null);
-      }),
-      ' + '
-    );
-    lines.push(
-      h('p', { class: 'glance-text' }, build.kind === 'analysis' ? ['Probably ', pieces, ', not yet checked by a speaker.'] : ['Built from ', pieces, '.'])
-    );
-  }
-  return h('div', { class: 'aside-block glance' }, h('span', { class: 'aside-label' }, 'At a glance'), lines);
-}
 
 /** Meanings checked so far, as a small bar and a sentence. */
 function checkedBlock(entry) {
@@ -688,7 +654,8 @@ function checkedBlock(entry) {
  * beside it (fitAside).
  */
 function asideSummary(entry, groups) {
-  const blocks = [glance(entry, groups)];
+  // The meanings themselves are beside this column: it does not say them again.
+  const blocks = [];
   if (entry.english.length) {
     const FIRST = 8;
     const extra = entry.english.slice(FIRST);
@@ -817,6 +784,9 @@ async function showEntry(root, entry, query) {
               : null,
             entry.partOf.length ? h('p', { class: 'also' }, 'Part of ', joinNodes(entry.partOf.map((t) => wordLink(t.word, t.number)))) : null
           ),
+          groups.map((g) => h('section', { class: 'pos', id: posId(g.type) }, h('h2', null, g.type), g.senses.map((s, i) => senseBlock(s, i + 1, votes, shownKinds, { entryId: entry.id, word: entry.word })))),
+          examplesMissing ? h('p', { class: 'meta-line' }, 'Example sentences are not on this device yet. ', h('a', { href: '/settings#data' }, 'Get them in Settings')) : null,
+          // The meanings come first; how the word is built follows them.
           build
             ? h(
                 'section',
@@ -827,8 +797,6 @@ async function showEntry(root, entry, query) {
                 build.kind === 'analysis' ? h('p', { class: 'build-note' }, 'Worked out from the parts; not checked by a speaker.') : null
               )
             : null,
-          groups.map((g) => h('section', { class: 'pos', id: posId(g.type) }, h('h2', null, g.type), g.senses.map((s, i) => senseBlock(s, i + 1, votes, shownKinds, { entryId: entry.id, word: entry.word })))),
-          examplesMissing ? h('p', { class: 'meta-line' }, 'Example sentences are not on this device yet. ', h('a', { href: '/settings#data' }, 'Get them in Settings')) : null,
           familyBlock(`Words built on ${entry.word}`, entry.builtOn),
           familyBlock(`Words and phrases with ${entry.word}`, entry.usedIn)
         ),
