@@ -16,7 +16,7 @@ on:
       task:
         description: What to do
         type: choice
-        options: [migrations, grant]
+        options: [migrations, grant, headwords]
         default: migrations
       email:
         description: grant — the member's email (they signed in once)
@@ -83,4 +83,13 @@ jobs:
             node scripts/grant.mjs --email "$EMAIL" --role "$ROLE" --apply
           else
             node scripts/grant.mjs --email "$EMAIL" --role "$ROLE"
+          fi
+      # The headwords search engines read (docs/search-engines.md): run at each data release.
+      - name: Headwords
+        if: inputs.task == 'headwords'
+        run: |
+          if [ "${{ inputs.apply }}" = true ]; then
+            node scripts/headwords.mjs --apply
+          else
+            node scripts/headwords.mjs
           fi

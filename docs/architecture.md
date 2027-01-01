@@ -258,7 +258,13 @@ Built as MyOrdbok's is, piece by piece. In place now:
 - **Home**: under the search box, this device's recent words and the words
   found most this week (`GET /api/searches/popular`).
 
-Next: linking the apps to an account; rate limits on the public routes.
+- **Search engines** (`docs/search-engines.md`): each headword's page carries
+  its title and one sentence, written by the Worker from the table
+  `headwords`; a sitemap and `robots.txt`.
+- **Rate limits** (`worker/lib/guard.js`): 120 requests a minute from one
+  address for reading and counting, 30 for writing; on beta and live.
+
+Next: linking the apps to an account.
 
 Planned pieces and what serves them:
 

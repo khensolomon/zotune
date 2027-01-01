@@ -828,6 +828,8 @@ export default {
       await answer(root, q);
       return null;
     }
+    // The same title the Worker writes for readers without scripts (shared/summary.js).
+    ctx.setTitle(`${entry.word} in English`);
     const stopFit = await showEntry(root, entry, q.clean);
     rememberWord(entry.word, entry.senses[0]?.terms.join(', ') || '');
 

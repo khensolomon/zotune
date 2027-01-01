@@ -37,6 +37,8 @@ import { messages } from './routes/messages.js';
 import { notices } from './routes/notices.js';
 import { popular, searched } from './routes/searches.js';
 import { workspace } from './routes/workspace.js';
+import { guard } from './lib/guard.js';
+import { definitionPage, robots, sitemap } from './routes/page.js';
 
 /**
  * @typedef {import('./routes/auth.js').AuthEnv & {
@@ -83,6 +85,7 @@ async function site(env) {
  */
 async function api(request, env, url) {
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // drop "api"
+  await guard(request, env, parts);
   if (parts[0] === 'auth') return auth(request, env, parts);
   if (request.method === 'POST') {
     // Writes come only from this site's own pages (sign-out checks the same itself).
@@ -161,7 +164,15 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 308);
     }
-    if (url.pathname !== '/api' && !url.pathname.startsWith('/api/')) return asset(request, env);
+    if (url.pathname !== '/api' && !url.pathname.startsWith('/api/')) {
+      // What search engines read (routes/page.js); everything else is a file or the app's page.
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        if (url.pathname.startsWith('/definition/') && url.pathname.length > '/definition/'.length) return definitionPage(request, env, url);
+        if (url.pathname === '/robots.txt') return robots(env, url);
+        if (url.pathname === '/sitemap.xml' || url.pathname.startsWith('/sitemap/')) return sitemap(env, url);
+      }
+      return asset(request, env);
+    }
     let res;
     try {
       res = await api(request, env, url);
