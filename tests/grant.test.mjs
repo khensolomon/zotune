@@ -8,7 +8,7 @@ test('grant gives a level by email and records it; a bad email or level is refus
   const db = sqlite(MIGRATION);
   db.exec("INSERT INTO users (name, email) VALUES ('Khen', 'khen@example.com'), ('Other', 'other@example.com')");
   db.exec(grantSql('Khen@Example.com', 'owner'));
-  assert.deepEqual(db.prepare('SELECT email, role FROM users ORDER BY id').all().map((r) => ({ ...r })), [
+  assert.deepEqual(db.prepare('SELECT email, role FROM users WHERE id > 0 ORDER BY id').all().map((r) => ({ ...r })), [
     { email: 'khen@example.com', role: 'owner' },
     { email: 'other@example.com', role: 'member' }
   ]);

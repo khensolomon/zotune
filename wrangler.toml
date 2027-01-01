@@ -42,6 +42,14 @@ run_worker_first = ["/api/*"]
 # .dev.vars names ids and secrets of its own.
 [vars]
 ENV_NAME = "local"
+# The site's count of its own use (worker/routes/counting.js, docs/usage.md):
+# the Analytics Engine dataset written to. beta and live write to the same
+# dataset and keep one set of totals (USAGE_SITE).
+USAGE_DATASET = "zotune_local"
+
+[[analytics_engine_datasets]]
+binding = "USAGE"
+dataset = "zotune_local"
 
 [[d1_databases]]
 binding = "APP"
@@ -58,7 +66,16 @@ preview_urls = false
 routes = [{ pattern = "beta.zotune.com", custom_domain = true }]
 # NOINDEX keeps beta out of search results (static files get the same header
 # from _headers, written by `npm run build:beta`).
-vars = { ENV_NAME = "beta", NOINDEX = "1", GITHUB_CLIENT_ID = "Ov23lif4XGGyAJntRwmW", GOOGLE_CLIENT_ID = "730401007301-1538j1bj1es4ijnilopk9dhtifgih915.apps.googleusercontent.com", APPLE_SIGNIN_SERVICE_ID = "com.zotune.web", APPLE_SIGNIN_KEY_ID = "7CUU7YZHKF", APPLE_TEAM_ID = "AY23P8UZ8P" }
+vars = { ENV_NAME = "beta", NOINDEX = "1", USAGE_DATASET = "zotune_live", USAGE_SITE = "live", GITHUB_CLIENT_ID = "Ov23lif4XGGyAJntRwmW", GOOGLE_CLIENT_ID = "730401007301-1538j1bj1es4ijnilopk9dhtifgih915.apps.googleusercontent.com", APPLE_SIGNIN_SERVICE_ID = "com.zotune.web", APPLE_SIGNIN_KEY_ID = "7CUU7YZHKF", APPLE_TEAM_ID = "AY23P8UZ8P" }
+
+# The hourly rollup of the day's totals. Both sites run it until live
+# follows every release; a total is only ever raised, so twice is once.
+[env.beta.triggers]
+crons = ["37 * * * *"]
+
+[[env.beta.analytics_engine_datasets]]
+binding = "USAGE"
+dataset = "zotune_live"
 
 [env.beta.assets]
 directory = "./dist/web"
@@ -79,7 +96,16 @@ name = "zotune-live"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "zotune.com", custom_domain = true }]
-vars = { ENV_NAME = "live", GITHUB_CLIENT_ID = "Ov23lif4XGGyAJntRwmW", GOOGLE_CLIENT_ID = "730401007301-1538j1bj1es4ijnilopk9dhtifgih915.apps.googleusercontent.com", APPLE_SIGNIN_SERVICE_ID = "com.zotune.web", APPLE_SIGNIN_KEY_ID = "7CUU7YZHKF", APPLE_TEAM_ID = "AY23P8UZ8P" }
+vars = { ENV_NAME = "live", USAGE_DATASET = "zotune_live", USAGE_SITE = "live", GITHUB_CLIENT_ID = "Ov23lif4XGGyAJntRwmW", GOOGLE_CLIENT_ID = "730401007301-1538j1bj1es4ijnilopk9dhtifgih915.apps.googleusercontent.com", APPLE_SIGNIN_SERVICE_ID = "com.zotune.web", APPLE_SIGNIN_KEY_ID = "7CUU7YZHKF", APPLE_TEAM_ID = "AY23P8UZ8P" }
+
+# The hourly rollup of the day's totals. Both sites run it until live
+# follows every release; a total is only ever raised, so twice is once.
+[env.live.triggers]
+crons = ["7 * * * *"]
+
+[[env.live.analytics_engine_datasets]]
+binding = "USAGE"
+dataset = "zotune_live"
 
 [env.live.assets]
 directory = "./dist/web"

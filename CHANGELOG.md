@@ -68,6 +68,39 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.01.13 — 2027-01-01
+
+- A quieter entry: meanings first, sections under a rule, small answers, one line of facts; plain words in the top navigation
+
+### v27.01.01.12 — 2027-01-01
+
+- Corners as MyOrdbok's: the search field, buttons and chips are pills
+
+### v27.01.01.11 — 2027-01-01
+
+- The footer as MyOrdbok's: a plain band without a rule, and none on the home page
+
+### v27.01.01.10 — 2027-01-01
+
+- The workspace laid out as MyOrdbok's; comments, the footer, the home lists and the search field as MyOrdbok's; the privacy page and the pages' words for readers without scripts
+
+### v26.12.31.9 — 2026-12-31
+
+- The workspace's other sections: the site's own counting, Contributions, Ratings, Searches, Comments, Inbox, Notices, Tools and the Offline copy
+
+### v26.12.31.8 — 2026-12-31
+
+- The workspace: Overview, Members and Settings, as MyOrdbok
+
+### v26.12.31.7 — 2026-12-31
+
+- The person button in the header opens a panel, as MyOrdbok's does: sign in with Google, GitHub or Apple and come back to the page in view; signed in, who and at what level, sign out, add another way to sign in, and the theme. Settings shows the same card.
+- An account can be deleted by its member, behind a typed confirmation; the only owner cannot.
+
+### v26.12.31.6 — 2026-12-31
+
+- The sign-in buttons work: a click on them now reaches the server instead of the page's own router, which answered "This page does not exist".
+
 ### v26.12.31.5 — 2026-12-31
 
 - Sign in with Google, GitHub or Apple from Settings → Account, as MyOrdbok does it: one account across providers by verified email, sessions of 30 days kept only as hashes, and the levels member, editor, admin and owner. The header shows the member's picture.

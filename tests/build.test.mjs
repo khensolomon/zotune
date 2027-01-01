@@ -62,3 +62,16 @@ test('the beta build asks search engines not to index it; the live build does no
     await rm(out, { recursive: true, force: true });
   }
 });
+
+test('each page of plain text is built as a file with its words in it', async () => {
+  const { blocksHtml, staticPage } = await import('../scripts/build.mjs');
+  const { parse } = await import('../app/js/markdown.js');
+  const blocks = parse('# Privacy\n\nWhat is **kept** & [why](/about).\n\n- one\n- two');
+  assert.equal(blocksHtml(blocks), '<h1 id="privacy">Privacy</h1>\n<p>What is <strong>kept</strong> &amp; <a href="/about">why</a>.</p>\n<ul><li>one</li><li>two</li></ul>');
+  const html = '<title>Zotune: Zolai–English dictionary</title><main><!--static-->home<!--/static--></main>';
+  const page = staticPage(html, blocks, 'test');
+  assert.match(page, /<title>Privacy — Zotune<\/title>/);
+  assert.match(page, /<!--static-->\n<div class="page"><div class="doc">\n<h1 id="privacy">/);
+  assert.doesNotMatch(page, />home</);
+  assert.throws(() => staticPage('<title>Zotune: Zolai–English dictionary</title>', blocks, 'test'), /no <!--static-->/);
+});

@@ -3,6 +3,7 @@
 
 import { h, icon, ICONS, mount } from '../dom.js';
 import * as account from '../account.js';
+import { initYouMenu } from './you-menu.js';
 import { onStatus } from '../search-client.js';
 import { outbox, onChange } from '../actions.js';
 
@@ -68,29 +69,34 @@ export function createHeader(root) {
   const progress = progressRing();
   const ring = progress.svg;
   const links = MENU.map((m) =>
-    h('a', { href: m.href, dataset: { key: m.key } }, icon(m.icon), h('span', { class: 'label' }, m.label))
+    // Plain words, as MyOrdbok's header: no icons.
+    h('a', { href: m.href, dataset: { key: m.key } }, h('span', { class: 'label' }, m.label))
   );
   const pill = h('span', { class: 'nav-pill', 'aria-hidden': 'true' });
   const nav = h('nav', { class: 'nav', 'aria-label': 'Main' }, pill, links);
 
   const status = h('a', { class: 'tool', href: '/settings#data', dataset: { state: 'loading' } }, ring, icon(ICONS.cloud), h('span', { class: 'dot' }));
   const badge = h('span', { class: 'badge', hidden: true });
-  const user = h('a', { class: 'tool user', href: '/settings', 'aria-label': 'Settings (guest)', title: 'Settings' }, icon(ICONS.user), badge);
-  // The member's picture in place of the guest icon, once the site says who is signed in.
+  const user = h('a', { class: 'tool user', href: '/settings', 'aria-label': 'You (guest)', title: 'Account and settings' }, icon(ICONS.user), badge);
+  // The member's picture in place of the guest icon, and again whenever the
+  // member changes (signing in, out, or deleting the account).
+  const guestIcon = user.firstElementChild;
   let memberName = null;
-  if (account.available()) {
-    account.load().then(
-      ({ member }) => {
-        if (!member) return;
-        memberName = member.name;
-        user.title = member.name;
-        if (member.avatar_url) user.firstElementChild.replaceWith(h('img', { class: 'user-avatar', src: member.avatar_url, alt: '', referrerpolicy: 'no-referrer' }));
-        refreshBadge().catch((err) => console.error(err));
-      },
-      // No API behind this page (npm run serve): Settings says so; the header stays a guest's.
-      (err) => console.warn(`zotune: ${err.message}`)
-    );
-  }
+  const showMember = (member) => {
+    memberName = member?.name ?? null;
+    user.title = member ? member.name : 'Account and settings';
+    const face = member?.avatar_url
+      ? h('img', { class: 'user-avatar', src: member.avatar_url, alt: '', referrerpolicy: 'no-referrer' })
+      : member
+        ? h('span', { class: 'user-initial', 'aria-hidden': 'true' }, member.name.slice(0, 1).toUpperCase())
+        : guestIcon;
+    user.firstElementChild.replaceWith(face);
+    refreshBadge().catch((err) => console.error(err));
+  };
+  document.addEventListener('zo:member', (event) => showMember(event.detail));
+  // No API behind this page (npm run serve): the panel says so; the header stays a guest's.
+  account.member().catch((err) => console.warn(`zotune: ${err.message}`));
+  initYouMenu(user);
 
   const bridge = window.zotune;
   // Windows and Linux: the window has no title bar, so the page draws its

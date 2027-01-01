@@ -2,6 +2,7 @@ import { h, mount } from '../dom.js';
 import { data } from '../search-client.js';
 import { definitionPath } from '../router.js';
 import * as actions from '../actions.js';
+import * as account from '../account.js';
 
 const MIN_FILL_MS = 2500;
 
@@ -57,7 +58,8 @@ export default {
         return;
       }
       await actions.propose(isNew ? `new:${fields.word}` : entry.id, { ...fields, sense: first.id ?? null });
-      message.textContent = 'Saved. A reviewer will check it once sending is switched on.';
+      const signedIn = account.available() && Boolean(await account.member().catch(() => null));
+      message.textContent = signedIn ? 'Sent. An editor will check it; follow it in the workspace, under Contributions.' : 'Saved on this device. Sign in (Settings) to send it for review.';
     });
 
     mount(

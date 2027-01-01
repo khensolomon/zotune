@@ -13,7 +13,12 @@ import { markdownPage } from './views/page.js';
 import credits from './views/credits.js';
 import editor from './views/editor.js';
 import notFound from './views/not-found.js';
+import workspace from './views/workspace.js';
 import { removeLeftovers } from './leftovers.js';
+import { startCounting } from './counting.js';
+import { send } from './actions.js';
+import { showNotices } from './notices.js';
+import contact from './views/contact.js';
 
 const bridge = window.zotune;
 // The apps (src-tauri/bridge.js): is-desktop or is-mobile, and the system's name.
@@ -33,10 +38,11 @@ route('/privacy', markdownPage('privacy', 'Privacy'));
 route('/terms', markdownPage('terms', 'Terms'));
 route('/cookies', markdownPage('cookies', 'Cookies'));
 route('/credits', credits);
+route('/contact', contact);
 // Earlier addresses of the parts that Settings now holds.
 const moved = (to) => ({ nav: null, layout: 'page', title: 'Settings', render: () => navigate(to, { replace: true }) });
 route('/me', moved('/settings#words'));
-route('/workspace', moved('/settings#data'));
+route('/workspace', workspace);
 route('/workspace/entry/:id', editor);
 
 // Pinned logo + search bar for definition pages.
@@ -73,7 +79,8 @@ async function render({ path }) {
   homeField = null;
 
   header.setActive(v.nav ?? null);
-  footer.hidden = v.layout === 'home';
+  // The workspace fills the window: the site's header and footer give way (app.css).
+  document.body.dataset.layout = v.layout ?? 'page';
   if (v.layout === 'definition') showBar(params.word ?? '', { hint: !params.word, cycle: !params.word });
   else {
     bar.hidden = true;
@@ -83,7 +90,7 @@ async function render({ path }) {
   view.replaceChildren();
   const ctx = {
     setTitle: (t) => {
-      document.title = t ? `${t} — zotune` : 'zotune';
+      document.title = t ? `${t} — Zotune` : 'Zotune: Zolai–English dictionary';
     },
     registerField: (f) => {
       homeField = f;
@@ -113,12 +120,26 @@ async function render({ path }) {
 
 removeLeftovers();
 start(render);
+// The site counts its own use (docs/usage.md); the apps have no API to send to.
+if (!bridge) startCounting();
+
+// What waits in the outbox goes when a member is signed in (actions.js).
+const sendOutbox = () => send().catch((err) => console.warn('zotune: not sent yet:', err.message));
+sendOutbox();
+window.addEventListener('online', sendOutbox);
+document.addEventListener('zo:member', sendOutbox);
+
+// Notices the site's admins scheduled (notices.js); the apps have no API to ask.
+if (!bridge) showNotices(view);
 
 // "/" focuses search from anywhere outside a text field.
 document.addEventListener('keydown', (e) => {
-  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  // "/" outside a text field, or Ctrl K / ⌘ K from anywhere, as MyOrdbok.
+  const combo = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k';
+  const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey;
+  if (!combo && !slash) return;
   const t = e.target;
-  if (t.closest?.('input, textarea, [contenteditable="true"]')) return;
+  if (slash && t.closest?.('input, textarea, select, [contenteditable="true"]')) return;
   const f = barField ?? homeField;
   if (!f) return;
   e.preventDefault();

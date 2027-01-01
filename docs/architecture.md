@@ -67,7 +67,9 @@ Routes are real paths handled by the History API:
 | `/definition` | Definition page with no query (how-to help) |
 | `/definition/{word}` | Definition of a word (`{word}` is URL-encoded) |
 | `/about` | About |
-| `/settings` | Appearance, bookmarks and likes, the dictionary on this device, suggestions and pending changes (`/me` and `/workspace` lead here) |
+| `/settings` | Appearance, bookmarks and likes, the dictionary on this device, suggestions and pending changes (`/me` leads here) |
+| `/workspace` | The workspace for signed-in members (`docs/workspace.md`) |
+| `/contact` | The form that writes to the team |
 | `/workspace/entry/{id}` | Proposal editor for one entry |
 
 - Web: a path that is not a file gets `index.html`. On Cloudflare the Worker
@@ -243,9 +245,20 @@ Built as MyOrdbok's is, piece by piece. In place now:
 - **Accounts** (`docs/accounts.md`): sign-in with Google, GitHub and Apple,
   sessions, and the levels member, editor, admin and owner.
 
-Next, in this order: the workspace with its Overview (on the site's own
-counting, nothing sent to another company) and Members; votes, likes and suggestions sent to
-the API in place of the queue kept on the device; Tools and the Run workflow.
+- **Workspace** (`docs/workspace.md`): Overview, Contributions, Ratings,
+  Inbox, Offline copy, Searches, Comments, Members, Notices, Settings, Tools.
+- **Counting use** (`docs/usage.md`): the site's own, in Analytics Engine and D1.
+
+- **Words before scripts**: `app/index.html` says what Zotune is and links
+  to the privacy policy inside `<!--static-->`, and the build writes each
+  page of `app/content/` as a file with its text in it (`/privacy` is
+  `privacy.html`), for readers that run no scripts: link previews, and the
+  crawler that checks the site for Google's sign-in. The app draws the same
+  pages over them.
+- **Home**: under the search box, this device's recent words and the words
+  found most this week (`GET /api/searches/popular`).
+
+Next: linking the apps to an account; rate limits on the public routes.
 
 Planned pieces and what serves them:
 

@@ -70,6 +70,13 @@ export function searchField({ size = 'md', value = '', hint = false, cycle = fal
     placeholder: PLACEHOLDER
   });
   input.value = value;
+  // ✕ empties the field and keeps the cursor in it: there only while the field holds something (app.css).
+  const clear = h('button', { type: 'button', class: 'search-clear', 'aria-label': 'Clear the search' }, icon(ICONS.close));
+  clear.addEventListener('click', () => {
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+  });
   const list = h('ul', { id: listId, class: 'suggest', role: 'listbox', 'aria-label': 'Suggestions', hidden: true });
   const form = h(
     'form',
@@ -78,7 +85,8 @@ export function searchField({ size = 'md', value = '', hint = false, cycle = fal
       'div',
       { class: 'search-box' },
       input,
-      hint ? h('kbd', { class: 'search-key', 'aria-hidden': 'true', title: 'Press / to search' }, '/') : null,
+      clear,
+      h('kbd', { class: 'search-key', 'aria-hidden': 'true', title: 'Press / or Ctrl K to search' }, '/'),
       h('button', { type: 'submit', class: 'search-go', 'aria-label': 'Search' }, icon(ICONS.search))
     ),
     list

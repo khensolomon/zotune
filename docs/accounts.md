@@ -5,8 +5,12 @@ Sign-in and levels, built as MyOrdbok's are (`worker/routes/auth.js`,
 
 ## Signing in
 
-Google, GitHub and Apple. A reader signs in from Settings → Account; reading
-and searching need no account.
+Google, GitHub and Apple. A reader signs in from the person button of the
+header, which opens a panel under it (`app/js/components/you-menu.js`), or
+from Settings → Account; both show the same card
+(`app/js/components/account-card.js`), as MyOrdbok's person menu and account
+pane do. A sign-in started from the panel comes back to the page that was in
+view. Reading and searching need no account.
 
 | Route | Does |
 |---|---|
@@ -15,6 +19,7 @@ and searching need no account.
 | `POST /api/auth/apple/callback` | Apple's form, answered with a 303 to the GET |
 | `POST /api/auth/signout` | Ends the session (the site's own pages only) |
 | `GET /api/me` | The member signed in, or `null` |
+| `POST /api/workspace/account/delete` | Deletes the member's own account; body `{ confirm }` |
 | `GET /api/site` | The providers this site offers |
 
 A failed sign-in goes back to `/settings?error=…`, where the page explains it
@@ -32,6 +37,14 @@ Sessions last 30 days: a random token in the cookie `__Host-zo_session`
 
 The apps (desktop, Android, iOS) are not served by the site and cannot sign
 in yet; linking an app to an account is a later step.
+
+## Deleting an account
+
+Behind a typed confirmation: the member's email, or `DELETE` when the account
+has none. Their sign-ins, sessions and the record of their own levels go.
+What they did for others stays under "Former member" (user 0, migration
+0002): levels they gave, settings they changed. The only active owner cannot
+be deleted; another member is made owner first.
 
 ## Levels
 
@@ -80,6 +93,6 @@ allows `http://localhost:8787/api/auth/{provider}/callback`.
 ## The database
 
 `assets/db/migrations/0001_accounts.sql`: `users`, `identities`, `sessions`,
-`role_grants`, `settings`. Applied from **Actions → Database → Run workflow**
+`role_grants`, `settings`. `0002_former_member.sql`: the "Former member" row. Applied from **Actions → Database → Run workflow**
 (task `migrations`; tick **apply**), or by hand
 (`assets/db/migrations/README.md`).

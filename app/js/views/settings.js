@@ -3,7 +3,12 @@ import { data, onStatus } from '../search-client.js';
 import { definitionPath } from '../router.js';
 import * as actions from '../actions.js';
 import { appVersion } from '../version.js';
-import * as account from '../account.js';
+import { member, signInError } from '../account.js';
+import { accountCard } from '../components/account-card.js';
+import { counting, setCounting } from '../used.js';
+import { offlineBlock } from '../workspace/offline.js';
+
+const bridge = window.zotune;
 
 const capital = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
@@ -34,88 +39,26 @@ function themeChooser() {
   return h('div', { class: 'setting' }, h('div', { class: 'seg', role: 'group', 'aria-label': 'Theme' }, buttons), h('p', { class: 'meta-line' }, 'Auto follows the setting of this device.'));
 }
 
-/**
- * Account: who is signed in, with which providers, and at what level; or the
- * providers to sign in with. `state` is account.load()'s answer, or
- * `{ error }` when the API could not be asked.
- */
-function accountSection(state, redraw) {
-  const params = new URLSearchParams(location.search);
-  const failed = account.signInError(params.get('error'), params.get('missing'));
-  const problem = failed ? h('p', { class: 'loading-note is-error', role: 'alert' }, failed) : null;
-  if (!account.available()) {
-    return h('div', { class: 'setting' }, h('p', { class: 'meta-line' }, 'Signing in from the app is not ready yet. Everything here is kept on this device.'));
-  }
-  if (state.error) {
-    return h('div', { class: 'setting' }, problem, h('p', { class: 'loading-note is-error' }, `The account could not be read: ${state.error}`));
-  }
-  const link = (provider, label) => h('a', { class: 'btn', href: account.startPath(provider, '/settings') }, label);
-  const { member, signin } = state;
-  if (!member) {
-    return h(
-      'div',
-      { class: 'setting' },
-      problem,
-      h('p', null, 'You are using zotune as a guest. Sign in to take part under your name; reading and searching need no account.'),
-      signin.length
-        ? h('div', { class: 'account-providers' }, signin.map((p) => link(p, `Continue with ${account.PROVIDER_NAMES[p] ?? p}`)))
-        : h('p', { class: 'meta-line' }, 'Signing in is not available on this site yet.'),
-      h('p', { class: 'meta-line' }, 'Signing in keeps your name, picture and verified email with zotune. ', h('a', { href: '/privacy#accounts' }, 'Details'))
-    );
-  }
-  const others = signin.filter((p) => !member.providers.includes(p));
-  const out = h('button', { type: 'button', class: 'btn' }, 'Sign out');
-  out.addEventListener('click', async () => {
-    out.disabled = true;
-    try {
-      await account.signOut();
-      // A whole reload, so the header and every view start again signed out.
-      location.assign('/settings#account');
-      await redraw();
-    } catch (err) {
-      out.disabled = false;
-      out.after(h('p', { class: 'loading-note is-error', role: 'alert' }, err.message));
-    }
-  });
-  return h(
-    'div',
-    { class: 'setting' },
-    problem,
-    h(
-      'div',
-      { class: 'account-who' },
-      member.avatar_url ? h('img', { class: 'account-avatar', src: member.avatar_url, alt: '', width: 44, height: 44, referrerpolicy: 'no-referrer' }) : null,
-      h('div', null, h('p', { class: 'account-name' }, member.name), h('p', { class: 'meta-line' }, [member.email, account.ROLE_NAMES[member.role] ?? member.role].filter(Boolean).join(' · ')))
-    ),
-    h('p', { class: 'meta-line' }, `Signed in with ${member.providers.map((p) => account.PROVIDER_NAMES[p] ?? p).join(', ')}.`),
-    others.length ? h('div', { class: 'account-providers' }, others.map((p) => link(p, `Add ${account.PROVIDER_NAMES[p] ?? p}`))) : null,
-    out
-  );
-}
-
 function markList(items, emptyText) {
   if (!items.length) return h('p', { class: 'empty' }, emptyText);
   return h('ul', { class: 'list' }, items.map((m) => h('li', null, h('a', { class: 'w', href: definitionPath(m.word), lang: 'ctd' }, m.word), h('span', { class: 'm' }, new Date(m.at).toLocaleDateString()))));
 }
 
-function download(label, run, after) {
-  const note = h('p', { class: 'loading-note', role: 'status' });
-  const button = h('button', { type: 'button', class: 'btn' }, label);
-  button.addEventListener('click', async () => {
-    button.disabled = true;
-    note.classList.remove('is-error');
-    note.textContent = 'Downloading…';
-    try {
-      await run();
-      await after();
-    } catch (err) {
-      note.classList.add('is-error');
-      note.textContent = err.message;
-      button.disabled = false;
-    }
+/** Send usage counts: on until turned off, kept on this device (used.js). */
+function countsSwitch() {
+  const sw = h('button', { type: 'button', role: 'switch', class: 'ws-switch', 'aria-checked': String(counting()), 'aria-labelledby': 'counts-label' });
+  sw.addEventListener('click', () => {
+    setCounting(!counting());
+    sw.setAttribute('aria-checked', String(counting()));
   });
-  return h('div', { class: 'setting' }, button, note);
+  return h(
+    'div',
+    { class: 'ws-line setting-line' },
+    h('span', { id: 'counts-label' }, 'Send usage counts', h('small', null, 'Plain numbers of how zotune is used (entries opened, features used, minutes), and the words looked up with whether they were found. Nothing that names this device or its reader. ', h('a', { href: '/privacy' }, 'Privacy'))),
+    sw
+  );
 }
+
 
 export default {
   nav: null,
@@ -125,8 +68,7 @@ export default {
     let stopStatus = null;
     let waitingForDictionary = false;
     const draw = async () => {
-      const [who, info, bookmarks, likes, outbox, version] = await Promise.all([
-        account.available() ? account.load().catch((err) => ({ error: err.message })) : null,
+      const [info, bookmarks, likes, outbox, version] = await Promise.all([
         // The dictionary may still be downloading (a first visit, or coming
         // back from a sign-in): the page is shown without it, and drawn
         // again when it is there.
@@ -136,7 +78,9 @@ export default {
         actions.outbox(),
         (async () => appVersion())().catch((err) => ({ error: err.message }))
       ]);
+      const query = new URLSearchParams(location.search);
       const proposals = outbox.filter((o) => o.type === 'proposal');
+      const signedIn = Boolean(await member().catch(() => null));
       const stat = (value, label) => h('div', { class: 'stat' }, h('b', null, String(value)), h('span', null, label));
       const has = (tier) => info.tiers.includes(tier);
       if (!info && !waitingForDictionary) {
@@ -159,10 +103,13 @@ export default {
             { class: 'doc settings' },
             h('h1', null, 'Settings'),
             h('h2', { id: 'account' }, 'Account'),
-            accountSection(who, draw),
+            accountCard({ back: '/settings', error: signInError(query.get('error'), query.get('missing')) }),
 
             h('h2', { id: 'appearance' }, 'Appearance'),
             themeChooser(),
+
+            h('h2', { id: 'counts' }, 'Usage counts'),
+            bridge ? h('p', { class: 'meta-line' }, 'The app counts nothing and sends nothing.') : countsSwitch(),
 
             h('h2', { id: 'words' }, 'Your words'),
             h('h3', null, 'Bookmarks'),
@@ -171,17 +118,7 @@ export default {
             markList(likes, 'Nothing liked yet.'),
 
             h('h2', { id: 'data' }, 'Dictionary on this device'),
-            info
-              ? [
-                h('div', { class: 'stats' }, stat(info.stats.words.toLocaleString(), 'words'), stat(info.stats.senses.toLocaleString(), 'meanings'), stat(has('examples') ? info.stats.examples.toLocaleString() : '—', 'example sentences')),
-                h('div', { class: 'stats' }, info.stats.byStatus.map((s) => stat(s.count.toLocaleString(), capital(s.name)))),
-                has('examples') ? h('p', { class: 'meta-line' }, 'Example sentences are on this device.') : download('Download example sentences (about 7 MB)', () => data.downloadExamples(), draw),
-                has('english')
-                  ? h('p', { class: 'meta-line' }, 'The English lexicon (WordNet) is on this device.')
-                  : download('Download the English lexicon (about 4.5 MB)', () => data.downloadEnglish(), draw),
-                h('p', { class: 'meta-line' }, `Tables format ${info.format}, version ${info.ref.slice(0, 12)}, from ${info.base}`)
-                ]
-              : h('p', { class: 'loading-note' }, 'Preparing the dictionary…'),
+            offlineBlock(info, draw),
 
             h('h2', { id: 'suggestions' }, 'Your suggestions'),
             proposals.length
@@ -193,8 +130,19 @@ export default {
               : h('p', { class: 'empty' }, 'No suggestions yet. Open any word and choose “Improve this entry”.'),
             h('h3', null, 'Waiting to be sent'),
             outbox.length
-              ? h('ul', { class: 'list' }, outbox.slice(-50).reverse().map((o) => h('li', null, h('span', null, (OUTBOX_LABEL[o.type] ?? (() => o.type))(o.payload)), h('span', { class: 'm' }, new Date(o.at).toLocaleString()))))
-              : h('p', { class: 'empty' }, 'Nothing waiting. Sending starts once the zotune server is connected.'),
+              ? [
+                  h('p', { class: 'meta-line' }, bridge ? 'Sending from the app comes with linking it to an account.' : signedIn ? 'These go as soon as the site answers.' : 'Sign in above to send these.'),
+                  h(
+                    'ul',
+                    { class: 'list' },
+                    outbox.slice(-50).reverse().map((o) => {
+                      const remove = h('button', { type: 'button', class: 'btn' }, 'Remove');
+                      remove.addEventListener('click', () => actions.discard(o.id));
+                      return h('li', null, h('span', null, (OUTBOX_LABEL[o.type] ?? (() => o.type))(o.payload), o.error ? h('small', { class: 'is-error' }, ` Not taken: ${o.error}`) : null), o.error ? remove : h('span', { class: 'm' }, new Date(o.at).toLocaleString()));
+                    })
+                  )
+                ]
+              : h('p', { class: 'empty' }, 'Nothing waiting.'),
 
             h('h2', { id: 'about' }, 'About this app'),
             version.error
