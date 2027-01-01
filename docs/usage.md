@@ -76,5 +76,5 @@ Without them the rollup and Reading now say so; the counts are still written.
 
 Analytics Engine on Workers Free takes 100,000 data points a day and keeps
 them three months. The rollup reads a day's pings one by one and refuses past
-100,000 in a day. There is no rate limit on the routes yet; MyOrdbok's
-(`worker/lib/guard.js`) is the one to bring over.
+100,000 in a day. The routes are rate limited by address
+(`worker/lib/guard.js`).

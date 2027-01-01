@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.01.15 — 2027-01-01
+
+- A page per headword for search engines, a sitemap and robots.txt; rate limits on the API
+
 ### v27.01.01.14 — 2027-01-01
 
 - The site names itself Zotune in one way: the page's metadata, the manifest, the logo's name and the home page's line
