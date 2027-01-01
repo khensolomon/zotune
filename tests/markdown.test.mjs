@@ -66,6 +66,8 @@ test('the footer links to the separate pages', () => {
   const footer = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
   for (const p of ['/about', '/privacy', '/terms', '/cookies']) assert.match(footer, new RegExp(`<a href="${p}">`));
   assert.doesNotMatch(footer, /hidden/, 'a reader without scripts sees the footer');
+  const css = readFileSync(new URL('../app/css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /body\[data-layout='home'\] \.site-footer \{ display: none; \}/, 'the home page has no footer');
   assert.doesNotMatch(html, /about#(privacy|terms|cookies)/);
 });
 
