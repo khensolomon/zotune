@@ -16,7 +16,7 @@ export function logo(height) {
   svg.setAttribute('width', String(Math.round(height * RATIO)));
   svg.setAttribute('class', 'logo-svg');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'zotune');
+  svg.setAttribute('aria-label', 'Zotune');
   for (const [part, d] of PARTS) {
     const p = document.createElementNS(NS, 'path');
     p.setAttribute('class', `logo-${part}`);

@@ -21,7 +21,7 @@ test('package.json holds the version; the lock file, the apps and the changelog 
 
 test('the source page leaves its version empty for whoever serves it', () => {
   const html = read('app/index.html');
-  assert.equal(html.split('<meta name="application-name" content="zotune.com" data-version="">').length - 1, 1);
+  assert.equal(html.split('<meta name="application-name" content="Zotune" data-version="">').length - 1, 1);
   assert.match(stampHtml(html, '26.10.17.5'), /data-version="26\.10\.17\.5"/);
   assert.throws(() => stampHtml('<head></head>', '26.10.17.5'), /found 0/);
   assert.throws(() => stampHtml(stampHtml(html, '26.10.17.5'), '26.10.17.6'), /found 0/, 'a page that already carries a version is not stamped twice');

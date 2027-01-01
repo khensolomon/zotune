@@ -15,14 +15,14 @@
 //   Linux packages, tags  26.12.30+15                  dpkg and rpm order it
 //
 // The page carries the version in
-// <meta name="application-name" content="zotune.com" data-version="…">,
+// <meta name="application-name" content="Zotune" data-version="…">,
 // which app/index.html leaves empty and whoever serves the page fills in:
 // the release build (which the app also packages) and the development server.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const META_EMPTY = '<meta name="application-name" content="zotune.com" data-version="">';
+export const META_EMPTY = '<meta name="application-name" content="Zotune" data-version="">';
 
 /** Android's versionCode may not pass this; iOS takes any such integer too. */
 export const HIGHEST_BUILD = 2_100_000_000;
@@ -86,5 +86,5 @@ export function stampHtml(html, version) {
   parts(version);
   const found = html.split(META_EMPTY).length - 1;
   if (found !== 1) throw new Error(`app/index.html must hold exactly one ${META_EMPTY}; found ${found}.`);
-  return html.replace(META_EMPTY, `<meta name="application-name" content="zotune.com" data-version="${version}">`);
+  return html.replace(META_EMPTY, `<meta name="application-name" content="Zotune" data-version="${version}">`);
 }
