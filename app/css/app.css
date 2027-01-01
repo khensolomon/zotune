@@ -542,13 +542,13 @@ a.chip:hover { background: var(--hover); box-shadow: inset 0 0 0 1px var(--line-
 .summary { margin: 0; font-size: 15px; color: var(--muted); }
 .also { margin: 0; font-size: 15px; color: var(--body); }
 .zo { font-family: var(--serif); font-style: italic; color: var(--ink); }
-.definition a:not(.chip):not(.btn):not(.part):not(.near-word):not(.toc-link):not(.example-ref) {
+.definition a:not(.chip):not(.btn):not(.part):not(.near-word):not(.toc-link):not(.example-ref):not(.comments-signin) {
   color: var(--ink);
   text-decoration: underline;
   text-decoration-color: var(--line-2);
   text-underline-offset: 3px;
 }
-.definition a:not(.chip):not(.btn):not(.part):not(.near-word):not(.toc-link):not(.example-ref):hover { text-decoration-color: var(--ink); }
+.definition a:not(.chip):not(.btn):not(.part):not(.near-word):not(.toc-link):not(.example-ref):not(.comments-signin):hover { text-decoration-color: var(--ink); }
 .definition sup { font-size: 0.65em; color: var(--muted); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
