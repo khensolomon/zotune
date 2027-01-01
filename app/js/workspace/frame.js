@@ -184,7 +184,7 @@ export const who = (person) => h('div', { class: 'ws-who' }, h('span', { class: 
  *   empty      what the list says with nothing in it
  *   foot       a node under the rows (a download link)
  * `api.reload()` reads the list again and reopens the item; `api.refresh(item)`
- * redraws the open item from a changed copy.
+ * redraws the open item from a changed copy; `api.redraw()` redraws the rows.
  * Returns { panes, reload } for the view.
  */
 export function listPanes(root, { title, controls = [], search = null, load, row, show, empty = 'Nothing here.', foot = null, openFirst = false }) {
@@ -207,6 +207,8 @@ export function listPanes(root, { title, controls = [], search = null, load, row
   };
   const api = {
     reload: () => reload(true),
+    /** Draws the rows again from the items as they now are, without asking the server. */
+    redraw: () => draw(),
     refresh: (item) => {
       const i = items.indexOf(current);
       if (i >= 0) items[i] = item;

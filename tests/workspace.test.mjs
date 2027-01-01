@@ -139,3 +139,12 @@ test('the sections each level has, and the small parts the panes share', async (
   assert.equal(fromInput(toInput(1798761600)), 1798761600);
   assert.equal(fromInput(''), null);
 });
+
+test('Tools learns which data release the headwords came from', async () => {
+  const { site } = await import('./helpers/site.mjs');
+  const s = await site();
+  assert.equal((await s.get('Edith', 'workspace/headwords')).status, 403);
+  assert.deepEqual(await (await s.get('Adam', 'workspace/headwords')).json(), { release: null });
+  s.raw.prepare("INSERT INTO headwords_release (id, ref, words, loaded_at) VALUES (1, 'abc', 7, 100)").run();
+  assert.deepEqual(await (await s.get('Adam', 'workspace/headwords')).json(), { release: { ref: 'abc', words: 7, loaded_at: 100 } });
+});

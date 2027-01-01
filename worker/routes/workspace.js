@@ -42,6 +42,7 @@ export async function workspace(request, env, parts) {
   if (what === 'comments' && parts.length <= 3) return moderate(request, env, member, id);
   if (what === 'messages') return inbox(request, env, member, parts.slice(2));
   if (what === 'notices') return manageNotices(request, env, member, parts.slice(2));
+  if (request.method === 'GET' && what === 'headwords' && parts.length === 2) return headwords(env, member);
   if (request.method === 'GET' && what === 'overview' && parts.length === 2) return overview(env, member);
   if (what === 'settings' && parts.length === 2) return settings(request, env, member);
   if (what === 'members' && parts.length <= 3) return members(request, env, member, id);
@@ -67,6 +68,18 @@ async function summary(env, member) {
     admin ? n("SELECT count(*) AS n FROM messages WHERE status = 'new'") : 0
   ]);
   return json({ role: member.role, insights: seesStatistics(member), answers, waiting, unread });
+}
+
+/**
+ * GET /api/workspace/headwords: the data release the headwords were last
+ * loaded from (scripts/headwords.mjs), for Tools; null before the first load.
+ * @param {import('./auth.js').AuthEnv} env
+ * @param {import('../lib/session.js').Member} member
+ */
+async function headwords(env, member) {
+  if (!atLeast(member.role, 'admin')) throw new AppError('forbidden', 'The headwords are for admins and owners.');
+  const row = await env.APP.prepare('SELECT ref, words, loaded_at FROM headwords_release WHERE id = 1').first();
+  return json({ release: row ? { ref: String(row.ref), words: Number(row.words), loaded_at: Number(row.loaded_at) } : null });
 }
 
 /**

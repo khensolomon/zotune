@@ -1,16 +1,19 @@
 # Cookies
 
-Last updated 31 December 2026.
+Last updated 1 January 2027.
 
 Zotune sets no cookies for advertising or statistics. If you sign in, one cookie keeps you signed in (`__Host-zo_session`, up to 30 days, removed when you sign out), and a second lasts the few minutes a sign-in takes (`__Host-zo_oauth`). It also keeps a few things in your browser so it can work offline and remember your choices.
 
-## Kept by zotune
+## Kept by Zotune
 
 - **The dictionary, bookmarks, likes, answers and suggestions**, in the browser's database (IndexedDB), named `zotune`.
 - **The app itself**, in the browser's cache, so it opens without a connection.
 - **Your theme and your recent words**, in the browser's local storage (`zotune.theme`, `zotune.recent`).
+- **Usage counts not yet sent, and your choice about sending them** (`zo:usage`, `zo:usage-counts`). See [Privacy](/privacy).
+- **Comments you chose to hide or have reported**, so they stay hidden on this device (`zo:hidden-writers`, `zo:reported-comments`).
+- **How the workspace's rail is shown** (`zo:ws-rail`), and, for one visit only, the notices you closed (`zo:notices-closed`).
 
-These never leave your device on their own. Clearing the site's data in your browser removes them.
+Apart from the usage counts, and the likes, answers and suggestions of a signed-in member, these never leave your device. Clearing the site's data in your browser removes them.
 
 ## Google Analytics
 

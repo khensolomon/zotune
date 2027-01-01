@@ -92,6 +92,7 @@ export async function inboxPanes(root, changed) {
       // Opened is read: said to the server once, without closing what is open.
       if (m.status === 'new') {
         m.status = 'read';
+        setTimeout(api.redraw, 0);
         post(`/api/workspace/messages/${m.id}`, { status: 'read' }).then(changed, (err) => console.warn('zotune: not marked as read:', err.message));
       }
       const note = h('textarea', { rows: 3, maxlength: 1000 });

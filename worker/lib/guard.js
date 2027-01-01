@@ -4,7 +4,7 @@
  *
  *   RATE_OPEN    reading and counting: 120 a minute from one address
  *   RATE_WRITE   what a person writes (comments, messages, contributions,
- *                reports, suggestions' review): 30 a minute from one address
+ *                reports, the workspace's changes): 60 a minute from one address
  *
  * On where API_GUARD is "1" (beta and live); off locally and in tests. The
  * health check and the sign-in are never limited: a provider's redirect

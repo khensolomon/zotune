@@ -272,11 +272,13 @@ Planned pieces and what serves them:
 | --- | --- |
 | Relational data: users, votes, proposals, review state | D1 (`zotune`) |
 | Mirror of the dictionary tables per version, email attachments, exports | R2 |
-| Rate limits | Workers rate limiting bindings |
+| Rate limits (in place: `worker/lib/guard.js`) | Workers rate limiting bindings |
 | Contributions by email | Email Routing → Email Worker |
 
 The public dictionary stays static: a reader never needs the API. The API is
-only for writing (votes, likes, proposals), for sign-in and for the workspace.
+for writing (votes, likes, suggestions, comments, messages), for sign-in,
+for the workspace, and for what the site knows as a whole (the words
+searched most, notices, a misspelling's right word).
 
 ## Contributions
 

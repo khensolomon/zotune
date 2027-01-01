@@ -7,8 +7,10 @@
  *   POST /api/searches                      { term, found }: counted for today (UTC)
  *   GET  /api/searches/popular              the 12 words found most in the last 7 days, for
  *                                           the home page; kept for ten minutes. Only words the
- *                                           dictionary has, looked up on at least two days or
- *                                           three times, so one reader's lookups never show
+ *                                           table headwords has (a page's own word that a word
+ *                                           was found is not taken for it), looked up on at
+ *                                           least two days or three times, so one reader's
+ *                                           lookups never show
  *   GET  /api/searches/meant?term=          the right spelling editors gave a misspelling, or
  *                                           null; kept for ten minutes
  *   GET  /api/workspace/searches            editors: ?show=missed|found|all (missed: never
@@ -79,7 +81,9 @@ export async function popular(env) {
   const since = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
   const { results } = await env.APP.prepare(
     `SELECT c.term AS term, sum(c.hits) AS hits FROM search_counts c LEFT JOIN search_marks m ON m.term = c.term
-     WHERE c.day >= ?1 AND c.found = 1 AND m.label IS NULL GROUP BY c.term HAVING count(*) >= 2 OR sum(c.hits) >= 3 ORDER BY hits DESC, c.term LIMIT 12`
+     WHERE c.day >= ?1 AND c.found = 1 AND m.label IS NULL
+       AND EXISTS (SELECT 1 FROM headwords h WHERE h.key = replace(replace(replace(c.term, ' ', ''), '-', ''), '.', ''))
+     GROUP BY c.term HAVING count(*) >= 2 OR sum(c.hits) >= 3 ORDER BY hits DESC, c.term LIMIT 12`
   )
     .bind(since)
     .all();

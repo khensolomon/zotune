@@ -59,17 +59,20 @@ has the version's forms.
 
 ## Going live
 
-Merge `dev` into `master` (fast-forward) and push. With `LIVE_ENABLED` not
-`true`, the push is tested and nothing is deployed.
+Live follows `master`. To release what beta shows:
 
-Before the first live deploy:
+1. Apply any migration not yet applied, and load the headwords if the data
+   release changed (The database, below). Both sites share the database, so
+   live must not get code that needs a table it lacks.
+2. Merge `dev` into `master`. A pull request merged on GitHub makes a merge
+   commit, which puts `master` one commit ahead: bring `dev` level again
+   (`git merge --ff-only origin/master` on `dev`, then push) before more work.
+3. Watch **Actions → Test and deploy** for the run on `master`.
+4. `GET https://zotune.com/api/health` names the version now live.
 
-1. `zotune.com` is still a Cloudflare Tunnel's hostname (its DNS record says
-   auto-managed). Remove `zotune.com` from that tunnel's public hostnames
-   (Networking → Tunnels), so the record goes: a Worker cannot take a domain
-   while a DNS record of that name exists.
-2. Repository → Settings → Secrets and variables → Actions → Variables:
-   `LIVE_ENABLED` = `true`.
+With repository variable `LIVE_ENABLED` not `true`, a push to `master` is
+tested and nothing is deployed. A bad version on live is put back from
+**Workers & Pages → zotune-live → Deployments**.
 
 ## One-time setup
 
@@ -98,11 +101,33 @@ Before the first live deploy:
 ## The database
 
 Tables are added by the files in `assets/db/migrations`. A deploy never
-applies them, because both sites read the same database: **Actions →
-Database → Run workflow** lists the ones not yet applied, and applies them
-with **apply** ticked. Apply a migration before, or right after, the code
-that uses it reaches beta; until then only the features that use its tables
-fail. The same workflow gives a member a level (`docs/accounts.md`).
+applies them, because both sites read the same database. **Actions →
+Database → Run workflow** does what is done by hand; each task only shows
+what it would do until **apply** is ticked:
+
+| Task | Does | When |
+|---|---|---|
+| `migrations` | Lists the migrations not yet applied, and applies them | Before, or right after, the code that uses them reaches beta; until then only the features that use their tables fail |
+| `headwords` | Loads the dictionary's headwords for search engines (`docs/search-engines.md`) | After the first `0004` migration, and after every data release (`app/data/source.json` changed). Workspace → Tools says when it is due |
+| `grant` | Gives a member a level (`docs/accounts.md`) | For the first owner; later levels are given in the workspace |
+
+The workflow file is read from `master`, so a new task shows in the list
+once it has been merged there; the branch chosen in the form decides which
+code runs.
+
+## Worker secrets and settings
+
+Set on each Worker (`zotune-beta`, `zotune-live`) under Settings → Variables
+and Secrets, type **Secret**. Nothing secret is in the repository.
+
+| Secret | For | Without it |
+|---|---|---|
+| `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_SECRET`, `APPLE_SIGNIN_KEY` | Sign-in (`docs/accounts.md`) | That provider is not offered |
+| `CF_ACCOUNT_ID`, `CF_ANALYTICS_TOKEN` | Reading the usage counts back (`docs/usage.md`) | Counts are written; the Overview says it cannot read them |
+
+`wrangler.toml` holds the rest: the public client ids, the database, the
+Analytics Engine dataset, the hourly trigger, and the rate limits
+(`worker/lib/guard.js`; their `namespace_id`s are unique in the account).
 
 ## The apps
 

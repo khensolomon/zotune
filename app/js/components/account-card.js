@@ -57,7 +57,7 @@ function signIn(back) {
     h('strong', null, 'Sign in'),
     h('p', null, 'To take part under your name: answers, likes and suggestions. Reading and searching never need an account.'),
     providerLinks(back),
-    h('p', { class: 'you-quiet you-fine' }, 'The same verified email through any of them is the same account. ', h('a', { href: '/privacy#accounts' }, 'Privacy'), ' · ', h('a', { href: '/terms' }, 'Terms'))
+    h('p', { class: 'you-quiet you-fine' }, 'The same verified email through any of them is the same account. ', h('a', { href: '/privacy#accounts-and-signing-in' }, 'Privacy'), ' · ', h('a', { href: '/terms' }, 'Terms'))
   );
 }
 

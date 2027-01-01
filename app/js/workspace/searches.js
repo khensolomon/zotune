@@ -6,7 +6,7 @@
 import { h } from '../dom.js';
 import { get, post } from '../api.js';
 import { num } from './format.js';
-import { box, listPanes, pair, segments } from './frame.js';
+import { box, listPanes, segments } from './frame.js';
 import { act, definitionHref } from './ui.js';
 
 const LABELS = [

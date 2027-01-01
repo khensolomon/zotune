@@ -84,3 +84,21 @@ test('the privacy page says what is received at sign-in, how it is used, shared,
   const text = readFileSync(new URL('../app/content/privacy.md', import.meta.url), 'utf8');
   for (const part of ['What Zotune receives', 'How it is used', 'Who it is shared with', 'How long it is kept, and deleting it', 'Google API Services User Data Policy', '`openid`, `email` and `profile`']) assert.ok(text.includes(part), part);
 });
+
+test('every link into a page of text names a heading that page has', async () => {
+  const { readdirSync } = await import('node:fs');
+  const { parse } = await import('../app/js/markdown.js');
+  const ids = {};
+  const dir = new URL('../app/content/', import.meta.url);
+  for (const f of readdirSync(dir)) ids[f.replace('.md', '')] = new Set(parse(readFileSync(new URL(f, dir), 'utf8')).filter((b) => b.type === 'heading').map((b) => b.id));
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(new URL(`${e.name}/`, d)) : [new URL(e.name, d)]));
+  const sources = [...walk(new URL('../app/js/', import.meta.url)), ...walk(dir), new URL('../app/index.html', import.meta.url)];
+  let seen = 0;
+  for (const file of sources) {
+    for (const [, page, id] of readFileSync(file, 'utf8').matchAll(/\/(privacy|terms|cookies)#([a-z0-9-]+)/g)) {
+      seen += 1;
+      assert.ok(ids[page].has(id), `${file.pathname.split('/app/')[1]} links to /${page}#${id}, which that page does not have`);
+    }
+  }
+  assert.ok(seen > 0);
+});

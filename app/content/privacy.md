@@ -67,7 +67,7 @@ Until 31 December 2026 the site could send usage statistics to Google Analytics 
 
 ## Hosting
 
-The site is served by Cloudflare. Like any host, Cloudflare processes each request to deliver the page and to protect the site from abuse.
+The site is served by Cloudflare. Like any host, Cloudflare processes each request to deliver the page and to protect the site from abuse. To stop one address from flooding the site, Cloudflare counts the requests each address makes for a minute; Zotune does not keep the addresses.
 
 ## Children
 
