@@ -187,7 +187,7 @@ img { display: block; }
   top: 0;
   left: 0;
   height: 100%;
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--hover);
   transition: transform 380ms var(--spring), width 380ms var(--spring), opacity 160ms ease;
   pointer-events: none;
@@ -199,7 +199,7 @@ img { display: block; }
   display: flex;
   align-items: center;
   gap: 7px;
-  border-radius: var(--radius);
+  border-radius: 999px;
   color: var(--muted);
   text-decoration: none;
   font-size: 14px;
@@ -320,7 +320,7 @@ img { display: block; }
   align-items: center;
   height: 40px;
   padding: 0 4px 0 18px;
-  border-radius: var(--radius);
+  border-radius: 22px;
   background: var(--card);
   box-shadow: var(--shadow-field);
   transition: box-shadow 160ms ease;
@@ -386,7 +386,7 @@ img { display: block; }
   padding: 4px 6px 8px;
   list-style: none;
   background: var(--card);
-  border-radius: 0 0 var(--radius) var(--radius);
+  border-radius: 0 0 16px 16px;
   box-shadow: var(--shadow-field);
   clip-path: inset(0 -24px -40px -24px);
 }
@@ -399,7 +399,7 @@ img { display: block; }
 }
 .search.is-open .search-box,
 .search.is-open .search-box:focus-within {
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: 16px 16px 0 0;
   box-shadow: var(--shadow-field);
 }
 .suggest li {
@@ -467,7 +467,7 @@ body[data-layout='workspace'] :is(.site-footer, .topbar, .band, .notices) { disp
   align-items: center;
   gap: 6px;
   padding: 6px 14px;
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
   font-size: 14px;
@@ -487,7 +487,7 @@ a.chip:hover { background: var(--hover); box-shadow: inset 0 0 0 1px var(--line-
   gap: 8px;
   padding: 9px 18px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--card);
   box-shadow: inset 0 0 0 1px var(--line-2);
   color: var(--ink);
@@ -820,7 +820,7 @@ a.card:hover { box-shadow: inset 0 0 0 1px var(--line-2), var(--shadow-field); }
   width: 100%;
   padding: 10px 14px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 12px;
   box-shadow: inset 0 0 0 1px var(--line-2);
   font: inherit;
   color: var(--ink);
@@ -1034,7 +1034,7 @@ a.tok-w:hover { text-decoration: underline; text-underline-offset: 3px; }
 .you-also[hidden] { display: none; }
 .you-providers[hidden] { display: none; }
 .you-providers p { margin: 0; }
-.you-provider { display: block; padding: 11px 14px; border: 1px solid var(--line-2); border-radius: 12px; text-align: center; font-weight: 600; color: var(--ink); text-decoration: none; background: var(--card); }
+.you-provider { display: block; padding: 11px 14px; border: 1px solid var(--line-2); border-radius: 999px; text-align: center; font-weight: 600; color: var(--ink); text-decoration: none; background: var(--card); }
 .you-provider:hover { border-color: var(--muted); }
 .you-provider:focus-visible, .you-signout:focus-visible, .you-delete-go:focus-visible { outline: 2px solid var(--puan); outline-offset: 2px; }
 /* Apple's own button: black on light, white on dark, its logo beside the words. */
@@ -1358,7 +1358,7 @@ a.ws-tile:hover::after, a.ws-tile:focus-visible::after { opacity: 1; transform: 
   .ws-entry .ws-line > span:first-child { width: auto; }
 }
 
-.you-workspace { display: block; margin: 0 0 12px; padding: 11px 14px; border-radius: 12px; background: var(--ink); color: var(--bg); text-align: center; font-weight: 600; text-decoration: none; }
+.you-workspace { display: block; margin: 0 0 12px; padding: 11px 14px; border-radius: 999px; background: var(--ink); color: var(--bg); text-align: center; font-weight: 600; text-decoration: none; }
 .you-workspace:hover { opacity: 0.88; }
 
 /* Notices above the page; comments under an entry; the counts switch in Settings. */

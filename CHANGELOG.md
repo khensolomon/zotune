@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.01.12 — 2027-01-01
+
+- Corners as MyOrdbok's: the search field, buttons and chips are pills
+
 ### v27.01.01.11 — 2027-01-01
 
 - The footer as MyOrdbok's: a plain band without a rule, and none on the home page
