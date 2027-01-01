@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.01.16 — 2027-01-01
+
+- A misspelling can be given its right spelling, and readers are shown the way; two faults at a phone's width
+
 ### v27.01.01.15 — 2027-01-01
 
 - A page per headword for search engines, a sitemap and robots.txt; rate limits on the API

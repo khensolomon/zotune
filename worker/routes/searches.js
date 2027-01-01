@@ -9,13 +9,15 @@
  *                                           the home page; kept for ten minutes. Only words the
  *                                           dictionary has, looked up on at least two days or
  *                                           three times, so one reader's lookups never show
+ *   GET  /api/searches/meant?term=          the right spelling editors gave a misspelling, or
+ *                                           null; kept for ten minutes
  *   GET  /api/workspace/searches            editors: ?show=missed|found|all (missed: never
  *                                           found in the period), ?days=1|7|30|90|0 (0: all
  *                                           kept), ?q= (contains), ?order=hits|recent|az,
  *                                           ?label=open|none|add|misspelling|noise|all (open:
  *                                           to sort or to add), ?offset=; 50 a page;
  *                                           ?format=csv: every matching word
- *   POST /api/workspace/searches/mark       { terms: [..], label?, note? }: editors label up
+ *   POST /api/workspace/searches/mark       { terms: [..], label?, note?, means? }: editors label up
  *                                           to 200 words at once (label null takes it off);
  *                                           a note goes on one word
  *   POST /api/workspace/searches/prune      { days }: admins delete the counts of days older
@@ -29,6 +31,7 @@ import { atLeast } from '../../shared/roles.js';
 import { json } from '../lib/http.js';
 import { getSetting } from '../lib/settings.js';
 import { csvCell } from './members.js';
+import { matchKey } from '../../app/js/text.js';
 
 const PAGE = 50;
 const DAYS = [1, 7, 30, 90, 0];
@@ -84,6 +87,17 @@ export async function popular(env) {
 }
 
 /**
+ * GET /api/searches/meant?term=
+ * @param {Request} request
+ * @param {{ APP: D1Database }} env
+ */
+export async function meant(request, env) {
+  const term = termOf(new URL(request.url).searchParams.get('term'));
+  const row = await env.APP.prepare("SELECT means FROM search_marks WHERE term = ?1 AND label = 'misspelling' AND means IS NOT NULL").bind(term).first();
+  return json({ means: row ? String(row.means) : null }, { cache: 600 });
+}
+
+/**
  * /api/workspace/searches…
  * @param {Request} request
  * @param {{ APP: D1Database }} env
@@ -125,11 +139,11 @@ async function list(request, env) {
   if (label === 'open') having.push("(m.label IS NULL OR m.label = 'add')");
   else if (label === 'none') having.push('m.label IS NULL');
   else if (label !== 'all') having.push(`m.label = ${bind(label)}`);
-  const sql = `SELECT c.term AS term, sum(c.hits) AS hits, count(*) AS days, max(c.day) AS last, min(c.day) AS first, max(c.found) AS found, m.label, m.note
+  const sql = `SELECT c.term AS term, sum(c.hits) AS hits, count(*) AS days, max(c.day) AS last, min(c.day) AS first, max(c.found) AS found, m.label, m.note, m.means
     FROM search_counts c LEFT JOIN search_marks m ON m.term = c.term
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     GROUP BY c.term ${having.length ? `HAVING ${having.join(' AND ')}` : ''}`;
-  const row = (/** @type {Record<string, unknown>} */ r) => ({ term: String(r.term), hits: Number(r.hits), days: Number(r.days), first: String(r.first), last: String(r.last), found: Number(r.found) === 1, label: r.label ?? null, note: r.note ?? null });
+  const row = (/** @type {Record<string, unknown>} */ r) => ({ term: String(r.term), hits: Number(r.hits), days: Number(r.days), first: String(r.first), last: String(r.last), found: Number(r.found) === 1, label: r.label ?? null, note: r.note ?? null, means: r.means ?? null });
 
   if (q.get('format') === 'csv') {
     const { results } = await env.APP.prepare(`${sql} ORDER BY ${orders[/** @type {keyof typeof orders} */ (order)]} LIMIT 20000`).bind(...binds).all();
@@ -151,22 +165,38 @@ async function mark(request, env, actor) {
   const terms = [...new Set(data.terms.map(termOf))];
   const hasLabel = Object.hasOwn(data, 'label');
   const hasNote = Object.hasOwn(data, 'note');
-  if (!hasLabel && !hasNote) throw new AppError('bad_request', 'Send a label, a note, or both');
+  const hasMeans = Object.hasOwn(data, 'means');
+  if (!hasLabel && !hasNote && !hasMeans) throw new AppError('bad_request', 'Send a label, a note, or the right spelling');
   if (hasLabel && data.label !== null && !LABELS.includes(/** @type {string} */ (data.label))) throw new AppError('bad_request', `label is ${LABELS.join(', ')} or null`);
   if (hasNote && terms.length !== 1) throw new AppError('bad_request', 'A note goes on one word');
   const note = hasNote ? (typeof data.note === 'string' ? data.note.trim() : data.note) : undefined;
   if (hasNote && note !== null && (typeof note !== 'string' || note.length > 500)) throw new AppError('bad_request', 'note is text of at most 500 letters, or null');
   const db = env.APP;
+  // The right spelling: on one word, a headword, and it makes the word a misspelling.
+  let means;
+  if (hasMeans) {
+    if (terms.length !== 1) throw new AppError('bad_request', 'The right spelling goes on one word');
+    if (data.means === null || data.means === '') means = null;
+    else {
+      if (typeof data.means !== 'string') throw new AppError('bad_request', 'means is the right spelling, or null');
+      const found = await db.prepare('SELECT word FROM headwords WHERE key = ?1 ORDER BY word = ?2 DESC, word LIMIT 1').bind(matchKey(data.means), data.means.trim()).first();
+      if (!found) throw new AppError('bad_request', `“${data.means.trim()}” is not a headword of the dictionary.`);
+      means = String(found.word);
+    }
+  }
   const steps = [];
   for (const term of terms) {
-    const had = /** @type {{ label: string | null, note: string | null } | null} */ (await db.prepare('SELECT label, note FROM search_marks WHERE term = ?1').bind(term).first());
-    const next = { label: hasLabel ? data.label : (had?.label ?? null), note: hasNote ? note || null : (had?.note ?? null) };
+    const had = /** @type {{ label: string | null, note: string | null, means: string | null } | null} */ (await db.prepare('SELECT label, note, means FROM search_marks WHERE term = ?1').bind(term).first());
+    const next = { label: hasLabel ? data.label : (had?.label ?? null), note: hasNote ? note || null : (had?.note ?? null), means: hasMeans ? means : (had?.means ?? null) };
+    if (hasMeans && means) next.label = 'misspelling';
+    // The right spelling belongs to a misspelling only.
+    if (next.label !== 'misspelling') next.means = null;
     if (next.label === null && next.note === null) steps.push(db.prepare('DELETE FROM search_marks WHERE term = ?1').bind(term));
     else
       steps.push(
         db
-          .prepare('INSERT INTO search_marks (term, label, note, marked_by, marked_at) VALUES (?1, ?2, ?3, ?4, unixepoch()) ON CONFLICT (term) DO UPDATE SET label = excluded.label, note = excluded.note, marked_by = excluded.marked_by, marked_at = excluded.marked_at')
-          .bind(term, next.label, next.note, actor.id)
+          .prepare('INSERT INTO search_marks (term, label, note, means, marked_by, marked_at) VALUES (?1, ?2, ?3, ?4, ?5, unixepoch()) ON CONFLICT (term) DO UPDATE SET label = excluded.label, note = excluded.note, means = excluded.means, marked_by = excluded.marked_by, marked_at = excluded.marked_at')
+          .bind(term, next.label, next.note, next.means, actor.id)
       );
   }
   await db.batch(steps);

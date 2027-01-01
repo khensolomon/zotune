@@ -35,7 +35,7 @@ import { comments } from './routes/comments.js';
 import { contribute } from './routes/contribute.js';
 import { messages } from './routes/messages.js';
 import { notices } from './routes/notices.js';
-import { popular, searched } from './routes/searches.js';
+import { meant, popular, searched } from './routes/searches.js';
 import { workspace } from './routes/workspace.js';
 import { guard } from './lib/guard.js';
 import { definitionPage, robots, sitemap } from './routes/page.js';
@@ -117,6 +117,7 @@ async function api(request, env, url) {
   }
   if (parts[0] === 'counts' && parts[1] === 'live' && parts.length === 2) return live(request, env);
   if (parts[0] === 'searches' && parts[1] === 'popular' && parts.length === 2) return popular(env);
+  if (parts[0] === 'searches' && parts[1] === 'meant' && parts.length === 2) return meant(request, env);
   if (parts[0] === 'workspace') return workspace(request, env, parts);
   throw new AppError('not_found', `No API route for ${url.pathname}`);
 }

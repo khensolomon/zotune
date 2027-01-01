@@ -226,3 +226,19 @@ test('the home page gets the words found most this week, never one reader\'s sin
   assert.equal(res.headers.get('cache-control'), 'public, max-age=600');
   assert.deepEqual((await res.json()).words, [{ term: 'itna' }]);
 });
+
+test('a misspelling is given its right spelling, which must be a headword; readers are then shown the way', async () => {
+  const s = await site();
+  s.raw.prepare("INSERT INTO headwords (key, word, summary) VALUES ('itna', 'itna', '(noun): love')").run();
+  await s.post(null, 'searches', { term: 'ittna', found: false });
+  assert.deepEqual(await (await s.get(null, 'searches/meant?term=ittna')).json(), { means: null });
+  assert.match(await failure(await s.post('Edith', 'workspace/searches/mark', { terms: ['ittna'], means: 'zzz' })), /not a headword/);
+  assert.equal((await s.post('Edith', 'workspace/searches/mark', { terms: ['ittna', 'itna'], means: 'itna' })).status, 400);
+  assert.equal((await s.post('Edith', 'workspace/searches/mark', { terms: ['ittna'], means: 'Itna' })).status, 200);
+  const row = (await (await s.get('Edith', 'workspace/searches?label=misspelling')).json()).words[0];
+  assert.deepEqual([row.term, row.label, row.means], ['ittna', 'misspelling', 'itna']);
+  assert.deepEqual(await (await s.get(null, 'searches/meant?term=ittna')).json(), { means: 'itna' });
+  // Another label takes the spelling away with it.
+  await s.post('Edith', 'workspace/searches/mark', { terms: ['ittna'], label: 'noise' });
+  assert.deepEqual(await (await s.get(null, 'searches/meant?term=ittna')).json(), { means: null });
+});
