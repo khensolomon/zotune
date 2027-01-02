@@ -91,39 +91,69 @@ async function headwords(env, member) {
  */
 async function overview(env, member) {
   const db = env.APP;
-  const mine = /** @type {{ created_at: number, sessions: number }} */ (
-    await db.prepare('SELECT u.created_at, (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > unixepoch()) AS sessions FROM users u WHERE u.id = ?1').bind(member.id).first()
-  );
-  const base = { role: member.role, insights: seesStatistics(member), own: { joined: Number(mine.created_at), sessions: Number(mine.sessions) } };
+  const editor = atLeast(member.role, 'editor');
+  const admin = atLeast(member.role, 'admin');
+  const n = async (/** @type {string} */ sql, /** @type {unknown[]} */ ...binds) => Number((await db.prepare(sql).bind(...binds).first())?.n ?? 0);
+  const byStatus = async (/** @type {string} */ where, /** @type {unknown[]} */ ...binds) => Object.fromEntries((await db.prepare(`SELECT status, count(*) AS n FROM suggestions ${where} GROUP BY status`).bind(...binds).all()).results.map((r) => [String(r.status), Number(r.n)]));
+  const day = (/** @type {number} */ back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10);
+  const DAYS = 30;
+  const [mine, ownSuggestions, ownVotes, ownLikes, answers, daily, top, wanted, release, members, accepted, ratings] = await Promise.all([
+    db.prepare('SELECT u.created_at, (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > unixepoch()) AS sessions FROM users u WHERE u.id = ?1').bind(member.id).first(),
+    byStatus('WHERE user_id = ?1', member.id),
+    n('SELECT count(*) AS n FROM sense_votes WHERE user_id = ?1', member.id),
+    n('SELECT count(*) AS n FROM likes WHERE user_id = ?1', member.id),
+    n('SELECT count(*) AS n FROM messages WHERE user_id = ?1 AND answer IS NOT NULL AND seen_at IS NULL', member.id),
+    db.prepare('SELECT day, sum(hits) AS hits, sum(CASE WHEN found = 0 THEN hits ELSE 0 END) AS missed FROM search_counts WHERE day >= ?1 GROUP BY day ORDER BY day').bind(day(DAYS - 1)).all(),
+    db.prepare("SELECT c.term, sum(c.hits) AS hits FROM search_counts c LEFT JOIN search_marks m ON m.term = c.term WHERE c.day >= ?1 AND c.found = 1 AND m.label IS NULL GROUP BY c.term ORDER BY hits DESC, c.term LIMIT 8").bind(day(DAYS - 1)).all(),
+    db.prepare("SELECT c.term, sum(c.hits) AS hits FROM search_counts c LEFT JOIN search_marks m ON m.term = c.term WHERE c.day >= ?1 AND (m.label IS NULL OR m.label = 'add') GROUP BY c.term HAVING max(c.found) = 0 ORDER BY hits DESC, c.term LIMIT 8").bind(day(DAYS - 1)).all(),
+    db.prepare('SELECT ref, words, loaded_at FROM headwords_release WHERE id = 1').first(),
+    n("SELECT count(*) AS n FROM users WHERE id > 0 AND status = 'active'"),
+    n("SELECT count(*) AS n FROM suggestions WHERE status IN ('approved', 'exported')"),
+    n('SELECT (SELECT count(*) FROM likes) + (SELECT count(*) FROM sense_votes) AS n')
+  ]);
+  const days = daily.results.map((r) => ({ day: String(r.day), hits: Number(r.hits), missed: Number(r.missed) }));
+  const since = (/** @type {number} */ back) => days.filter((d) => d.day >= day(back)).reduce((a, d) => a + d.hits, 0);
+  const words = (/** @type {{ results: Record<string, unknown>[] }} */ rows) => rows.results.map((r) => ({ term: String(r.term), hits: Number(r.hits) }));
+  const base = {
+    role: member.role,
+    insights: seesStatistics(member),
+    days: DAYS,
+    own: { joined: Number(mine?.created_at ?? 0), sessions: Number(mine?.sessions ?? 0), suggestions: ownSuggestions, rated: { senses: ownVotes, entries: ownLikes } },
+    answers,
+    searches: { today: since(0), week: since(6), month: since(DAYS - 1), daily: days, top: words(top), wanted: words(wanted) },
+    dictionary: release ? { ref: String(release.ref), words: Number(release.words), loaded_at: Number(release.loaded_at) } : null,
+    community: { members, accepted, ratings }
+  };
   if (!seesStatistics(member)) return json(base);
-  const [roles, joined, seen] = await Promise.all([
+  const [roles, joined, seen, suggestions, disliked] = await Promise.all([
     db.prepare("SELECT role, count(*) AS n FROM users WHERE id > 0 AND status = 'active' GROUP BY role").all(),
-    db.prepare('SELECT count(*) AS n FROM users WHERE id > 0 AND created_at >= unixepoch() - 7 * 86400').first(),
-    db.prepare('SELECT count(*) AS n FROM users WHERE id > 0 AND seen_at >= unixepoch() - 7 * 86400').first(),
+    n('SELECT count(*) AS n FROM users WHERE id > 0 AND created_at >= unixepoch() - 7 * 86400'),
+    n('SELECT count(*) AS n FROM users WHERE id > 0 AND seen_at >= unixepoch() - 7 * 86400'),
+    editor ? byStatus('') : null,
+    editor ? db.prepare("SELECT sense_id, max(word) AS word, sum(value = 'no') AS down, sum(value = 'yes') AS up FROM sense_votes WHERE kind = 'correct' GROUP BY sense_id HAVING down > 0 ORDER BY down DESC, up, sense_id LIMIT 6").all() : null
   ]);
   const figures = {
     ...base,
-    members: {
-      roles: Object.fromEntries(roles.results.map((r) => [String(r.role), Number(r.n)])),
-      joinedWeek: Number(/** @type {{ n: number }} */ (joined).n),
-      seenWeek: Number(/** @type {{ n: number }} */ (seen).n),
-    },
+    members: { roles: Object.fromEntries(roles.results.map((r) => [String(r.role), Number(r.n)])), joinedWeek: joined, seenWeek: seen },
+    ...(editor ? { suggestions, disliked: /** @type {{ results: Record<string, unknown>[] }} */ (disliked).results.map((r) => ({ word: String(r.word), down: Number(r.down), up: Number(r.up) })) } : {})
   };
-  if (!atLeast(member.role, 'admin')) return json(figures);
-  const [open, suspended, switches] = await Promise.all([
-    db.prepare('SELECT count(*) AS n FROM sessions WHERE expires_at > unixepoch()').first(),
-    db.prepare("SELECT count(*) AS n FROM users WHERE id > 0 AND status = 'suspended'").first(),
-    allSettings(env),
+  if (!admin) return json(figures);
+  const [open, suspended, unread, switches] = await Promise.all([
+    n('SELECT count(*) AS n FROM sessions WHERE expires_at > unixepoch()'),
+    n("SELECT count(*) AS n FROM users WHERE id > 0 AND status = 'suspended'"),
+    n("SELECT count(*) AS n FROM messages WHERE status = 'new'"),
+    allSettings(env)
   ]);
   return json({
     ...figures,
+    unread,
     site: {
       version: pkg.version,
       env: env.ENV_NAME ?? null,
-      sessions: Number(/** @type {{ n: number }} */ (open).n),
-      suspended: Number(/** @type {{ n: number }} */ (suspended).n),
-      changed: switches.filter((s) => JSON.stringify(s.value) !== JSON.stringify(s.fallback)).map((s) => ({ key: s.key, value: s.value })),
-    },
+      sessions: open,
+      suspended,
+      changed: switches.filter((s) => JSON.stringify(s.value) !== JSON.stringify(s.fallback)).map((s) => ({ key: s.key, value: s.value }))
+    }
   });
 }
 
