@@ -21,11 +21,7 @@
 // LIST_MIN and LIST_MAX; double-click resets it. The width is one for every
 // section, kept in this browser (zo:ws-list-width).
 
-import { h, icon } from '../dom.js';
-import { num } from './format.js';
-
-const SEARCH = ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M20 20l-3.5-3.5'];
-const CHECK = ['M5 12.5l4.5 4.5L19 7.5'];
+import { ICONS, h, icon, num } from './mo.js';
 
 /**
  * @typedef {object} Choice
@@ -71,7 +67,7 @@ export function listBar(o) {
   const wrap = h('div', { class: 'ws-more-wrap', hidden: true });
   const bar = h('div', { class: 'ws-filterbar' }, inline, wrap);
   const rows = [head, bar];
-  if (o.search) rows.push(h('label', { class: 'ws-search' }, icon(SEARCH), o.search));
+  if (o.search) rows.push(h('label', { class: 'ws-search' }, icon(ICONS.search, 14), o.search));
   if (!groups.length) return rows;
 
   const over = () => bar.scrollWidth > bar.clientWidth;
@@ -166,7 +162,7 @@ function moreMenu(groups, reset, anyChanged) {
             h(
               'li',
               null,
-              picks(g, c, h('a', { href: g.href(c.value), 'aria-current': c.value === g.current ? 'true' : null }, h('span', { class: 'ws-more-tick', 'aria-hidden': 'true' }, c.value === g.current ? icon(CHECK) : ''), c.label, c.count ? h('span', { class: 'ws-count' }, num(c.count)) : '')),
+              picks(g, c, h('a', { href: g.href(c.value), 'aria-current': c.value === g.current ? 'true' : null }, h('span', { class: 'ws-more-tick', 'aria-hidden': 'true' }, c.value === g.current ? icon(ICONS.check, 14) : ''), c.label, c.count ? h('span', { class: 'ws-count' }, num(c.count)) : '')),
             ),
           ),
         ),

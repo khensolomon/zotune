@@ -1069,6 +1069,8 @@ body[data-layout='workspace'] {
   --chart-found: var(--ok); --chart-miss: var(--bad); --chart-draft: var(--draft);
 }
 body[data-layout='workspace'] main#view { max-width: none; width: 100%; padding: 0; }
+/* Icons as MyOrdbok draws them: a thin line, each at the size it was made. */
+body[data-layout='workspace'] .icon { stroke-width: 1.1; }
 .ws-rail > .ws-rail-face::after, .ws-menu-button .ws-rail-face::after { content: ""; position: absolute; right: -1px; bottom: -1px; z-index: 1; width: 9px; height: 9px; border-radius: 50%; background: var(--online); box-shadow: 0 0 0 2px var(--ground); transition: background-color 0.3s ease; }
 html[data-online="false"] :is(.you-face-slot, .ws-rail > .ws-rail-face, .ws-menu-button .ws-rail-face)::after { background: var(--offline); }
 html:not([data-online]) :is(.you-face-slot, .ws-rail > .ws-rail-face, .ws-menu-button .ws-rail-face)::after { display: none; }

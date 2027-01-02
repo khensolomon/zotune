@@ -93,6 +93,8 @@ export function icon(inside, size = 20) {
   svg.setAttribute('height', String(size));
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('class', 'icon');
+  // The site's own icons are sized by its stylesheet; these keep the size they were made at.
+  svg.style.width = svg.style.height = `${size}px`;
   svg.innerHTML = inside;
   return svg;
 }

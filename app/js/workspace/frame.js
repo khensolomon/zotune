@@ -11,32 +11,31 @@
 // A section with a list builds its own three columns, as MyOrdbok's do
 // (list-bar.js, columns.js).
 
-import { h, icon } from '../dom.js';
+import { h } from '../dom.js';
+import { ICONS, icon } from './mo.js';
 import { roleName } from '../account.js';
 import { num } from './format.js';
 import { sectionsFor } from './sections.js';
 
 const RAIL_KEY = 'zo:ws-rail';
+/** Each section's icon, as MyOrdbok's rail has it (icons.js). */
 export const GLYPHS = {
-  overview: ['M4 4h7v7H4z', 'M13 4h7v4h-7z', 'M13 10h7v10h-7z', 'M4 13h7v7H4z'],
-  members: ['M9 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5z', 'M3.5 19c.8-3 2.8-4.5 5.5-4.5s4.7 1.5 5.5 4.5', 'M16 6.5a2.5 2.5 0 1 1 0 5', 'M17 14.8c1.8.5 3 1.9 3.5 4.2'],
-  settings: ['M5 7h9', 'M18 7h1', 'M5 12h2', 'M11 12h8', 'M5 17h9', 'M18 17h1', 'M16 5v4', 'M9 10v4', 'M16 15v4'],
-  suggestions: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
-  contributions: ['M12 7v5l3 2', 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5', 'M4 4.5v3.5h3.5'],
-  ratings: ['M12 19.5s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.5c0 5.6-7.5 10-7.5 10z'],
-  inbox: ['M4 6.5h16v11H4z', 'M4 7l8 6 8-6'],
-  offline: ['M12 4v10', 'M8 10.5l4 4 4-4', 'M5 19h14'],
-  searches: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M20 20l-3.5-3.5'],
-  comments: ['M5 5.5h14v10H10l-4 3.5v-3.5H5z'],
-  notices: ['M5 14V10l11-4.5v13z', 'M5 10H4v4h1', 'M8 14.5V18h2.5v-2.6'],
-  tools: ['M14.5 6a3.5 3.5 0 0 0-4.4 4.4L4.5 16l3.5 3.5 5.6-5.6A3.5 3.5 0 0 0 18 9.5l-2.5 2-2-2z'],
-  fold: ['M14.5 6.5 9 12l5.5 5.5'],
-  back: ['M14.5 5.5 8 12l6.5 6.5'],
-  search: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M20 20l-3.5-3.5'],
-  home: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
-  info: ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z', 'M12 11v5.5', 'M12 7.6v.4'],
-  check: ['M5 12.5l4.5 4.5L19 7.5'],
-  person: ['M12 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z', 'M5 19.5a7 7 0 0 1 14 0']
+  overview: ICONS.overview,
+  suggestions: ICONS.suggest,
+  comments: ICONS.comment,
+  searches: ICONS.search,
+  contributions: ICONS.history,
+  ratings: ICONS.thumbUp,
+  offline: ICONS.download,
+  inbox: ICONS.inbox,
+  members: ICONS.members,
+  notices: ICONS.notice,
+  settings: ICONS.settings,
+  tools: ICONS.tools,
+  back: ICONS.back,
+  home: ICONS.dictionary,
+  info: ICONS.info,
+  person: ICONS.account
 };
 
 export function railOpen() {
@@ -95,7 +94,7 @@ function railMore(sections, items, countOf) {
     panel.replaceChildren(
       ...away.map((i) => {
         const n = countOf(sections[i]);
-        return h('a', { href: `/workspace?s=${sections[i].id}` }, icon(GLYPHS[sections[i].id]), h('span', null, sections[i].label), n ? h('span', { class: 'ws-badge' }, num(n)) : '');
+        return h('a', { href: `/workspace?s=${sections[i].id}` }, icon(GLYPHS[sections[i].id], 18), h('span', null, sections[i].label), n ? h('span', { class: 'ws-badge' }, num(n)) : '');
       })
     );
     const r = button.getBoundingClientRect();
@@ -161,14 +160,13 @@ export function rail(me, section, getRoot) {
   const badge = (s) => (s.badge ? h('span', { class: 'ws-badge', hidden: true, dataset: { badge: s.badge } }) : null);
   const starts = (i) => i > 0 && sections[i - 1].group !== sections[i].group;
   const items = sections.map((s, i) => {
-    const item = h('a', { href: `/workspace?s=${s.id}`, class: starts(i) ? 'ws-rail-item ws-rail-group' : 'ws-rail-item', 'aria-current': section === s.id ? 'page' : null, 'aria-label': s.label, dataset: { label: s.label } }, icon(GLYPHS[s.id]), h('span', { class: 'ws-rail-label', 'aria-hidden': 'true' }, s.label), badge(s));
+    const item = h('a', { href: `/workspace?s=${s.id}`, class: starts(i) ? 'ws-rail-item ws-rail-group' : 'ws-rail-item', 'aria-current': section === s.id ? 'page' : null, 'aria-label': s.label, dataset: { label: s.label } }, icon(GLYPHS[s.id], 20), h('span', { class: 'ws-rail-label', 'aria-hidden': 'true' }, s.label), badge(s));
     railTip(item, getRoot);
     return item;
   });
   const current = section === 'account' ? 'Account' : (sections.find((s) => s.id === section)?.label ?? 'Workspace');
 
-  const arrow = icon(['M14.5 6.5 9 12l5.5 5.5', 'M5.5 5v14']);
-  arrow.firstChild.setAttribute('class', 'ws-rail-arrow');
+  const arrow = icon('<path class="ws-rail-arrow" d="M14.5 6.5 9 12l5.5 5.5"/><path d="M5.5 5v14"/>', 20);
   const toggleLabel = h('span', { class: 'ws-rail-label', 'aria-hidden': 'true' }, 'Collapse');
   const toggle = h('button', { type: 'button', class: 'ws-rail-item ws-rail-toggle' }, arrow, toggleLabel);
   const showToggle = () => {
@@ -196,12 +194,12 @@ export function rail(me, section, getRoot) {
 
   // Phones: the member's face opens the sections as a menu.
   const button = h('button', { type: 'button', class: 'ws-menu-button', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-controls': 'ws-menu', 'aria-label': 'Workspace sections' }, h('span', { class: 'ws-rail-face' }, face()), h('span', { class: 'ws-menu-dot', hidden: true, 'aria-hidden': 'true' }));
-  const link = (href, glyph, label, more = {}) => h('a', { href, ...more }, icon(glyph), h('span', null, label));
+  const link = (href, glyph, label, more = {}) => h('a', { href, ...more }, icon(glyph, 18), h('span', null, label));
   const panel = h(
     'div',
     { class: 'ws-menu', id: 'ws-menu', hidden: true },
     h('div', { class: 'ws-menu-who' }, h('span', { class: 'ws-rail-face ws-menu-face' }, face()), h('div', null, h('strong', null, me.name), h('span', null, roleName(me.role)))),
-    h('nav', { class: 'ws-menu-list', 'aria-label': 'Workspace' }, sections.map((s, i) => h('a', { href: `/workspace?s=${s.id}`, class: starts(i) ? 'ws-menu-group' : null, 'aria-current': section === s.id ? 'page' : null }, icon(GLYPHS[s.id]), h('span', null, s.label), badge(s)))),
+    h('nav', { class: 'ws-menu-list', 'aria-label': 'Workspace' }, sections.map((s, i) => h('a', { href: `/workspace?s=${s.id}`, class: starts(i) ? 'ws-menu-group' : null, 'aria-current': section === s.id ? 'page' : null }, icon(GLYPHS[s.id], 18), h('span', null, s.label), badge(s)))),
     h('nav', { class: 'ws-menu-list', 'aria-label': 'More' }, link('/workspace?s=account', GLYPHS.person, 'Account', { 'aria-current': section === 'account' ? 'page' : null }), link('/about', GLYPHS.info, 'About'), link('/', GLYPHS.home, 'Back to the dictionary'))
   );
   const setOpen = (open) => {
