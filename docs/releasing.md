@@ -98,22 +98,40 @@ tested and nothing is deployed. A bad version on live is put back from
    deploy; Settings → Environments) with required reviewers, so each live
    deploy waits for approval; and `master` protected from force pushes.
 
+## Tools: one command, run on GitHub
+
+As MyOrdbok's: every job done by hand is a command, described once in
+`shared/commands.js`. **Workspace → Tools** builds the command line from a
+form; **Actions → Run → Run workflow** (`run.yml`) takes the line in its
+Command box, checks it word by word (`scripts/run.mjs plan`) and runs it.
+The workspace holds no key to GitHub or the stores. `node scripts/run.mjs
+list` prints every command.
+
+| Command | Does |
+|---|---|
+| `database migrations [--apply]` | Lists the migrations not yet applied; with `--apply`, applies them |
+| `database headwords [--apply]` | Loads the dictionary's headwords for search engines (`docs/search-engines.md`) |
+| `database grant --email … --role … [--apply]` | Gives a member a level (`docs/accounts.md`) |
+| `google build apk` | A test APK |
+| `google build bundle [--track …] [--notes …] [--apply]` | The Play bundle; with `--apply`, onto the track |
+| `apple build testflight [--apply]` | The iOS app; with `--apply`, to TestFlight |
+| `desktop build [--apply]` | The installers; with `--apply`, a GitHub release |
+
+A command that changes something only shows what it would do without
+`--apply` (Tools: Check only / Do it). Each run is titled by its command,
+and Tools lists the recent runs with what each found, read from GitHub's
+public API. A script is given only the secrets its command names.
+
 ## The database
 
 Tables are added by the files in `assets/db/migrations`. A deploy never
-applies them, because both sites read the same database. **Actions →
-Database → Run workflow** does what is done by hand; each task only shows
-what it would do until **apply** is ticked:
+applies them, because both sites read the same database:
+`database migrations --apply` does (before, or right after, the code that
+uses them reaches beta). `database headwords --apply` is due after the first
+`0004` migration and after every data release; Workspace → Tools says when.
 
-| Task | Does | When |
-|---|---|---|
-| `migrations` | Lists the migrations not yet applied, and applies them | Before, or right after, the code that uses them reaches beta; until then only the features that use their tables fail |
-| `headwords` | Loads the dictionary's headwords for search engines (`docs/search-engines.md`) | After the first `0004` migration, and after every data release (`app/data/source.json` changed). Workspace → Tools says when it is due |
-| `grant` | Gives a member a level (`docs/accounts.md`) | For the first owner; later levels are given in the workspace |
-
-The workflow file is read from `master`, so a new task shows in the list
-once it has been merged there; the branch chosen in the form decides which
-code runs.
+The Database workflow (`database.yml`) does the same three jobs from a form
+and stays for now; the Run workflow is the one Tools writes for.
 
 ## Worker secrets and settings
 
@@ -132,8 +150,9 @@ Analytics Engine dataset, the hourly trigger, and the rate limits
 ## The apps
 
 `apps.yml` proves on every push that the Linux, Android and iOS apps still
-compile. **Actions → Release the apps → Run workflow** (`release.yml`)
-builds them for people; choose branch `master` for anything sent to a store.
+compile. `release.yml` builds them for people: started by the Run workflow
+for the build commands above, or by hand (**Actions → Release the apps →
+Run workflow**). Choose branch `master` for anything sent to a store.
 
 | Build | Gives | Needs |
 |---|---|---|

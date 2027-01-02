@@ -1,5 +1,7 @@
-# The apps, built for people: started by hand (Actions → Release the apps →
-# Run workflow), from the branch chosen there; master for anything that goes
+# The apps, built for people: started by the Run workflow for the build
+# commands of the workspace's Tools (run.yml; "google build bundle"), or by
+# hand (Actions → Release the apps → Run workflow), from the branch chosen
+# there; master for anything that goes
 # to a store. apps.yml only proves each push still compiles.
 #
 #   android-apk     an APK to install on a phone for testing, signed with a
@@ -32,6 +34,21 @@
 name: Release the apps
 
 on:
+  # Started by the Run workflow for the build commands (shared/commands.js).
+  workflow_call:
+    inputs:
+      build:
+        type: string
+        required: true
+      upload:
+        type: boolean
+        default: false
+      track:
+        type: string
+        default: internal
+      notes:
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       build:

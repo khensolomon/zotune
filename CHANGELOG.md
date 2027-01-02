@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.02.22 — 2027-01-02
+
+- The workspace's frame and Tools as MyOrdbok's: the list's head with filter groups, overflow and Reset, a resizable list, the rail's overflow and Collapse; Tools builds a command that the Run workflow runs
+
 ### v27.01.02.21 — 2027-01-02
 
 - The desktop apps keep themselves current, as Lai Siangtho's: signed installers on a GitHub release, and Check for updates in Settings

@@ -25,8 +25,8 @@ it fills the window, and the site's header and footer give way.
 
 | Part | What it is |
 |---|---|
-| Rail | The sections as icons, or icons and names (the arrow at its foot; kept per device). Folded, a name shows beside its icon at once |
-| List | A section with a list (Contributions, Ratings, Searches, Comments, Members, the admins' Inbox): its filters, a search field and the rows |
+| Rail | The sections as icons, or icons and names (Collapse / Expand at its foot; kept per device). Folded, a name shows beside its icon at once; sections that do not fit the window's height go under ⋯ |
+| List | A section with a list (Contributions, Ratings, Searches, Comments, Members, the admins' Inbox). Its head is three rows (`list-bar.js`): the title and a count; the filters, each a group of segments, with the ones that do not fit under ⋯ and a Reset there; the search field. A choice made is kept in the address. The line between the list and the work area is dragged to resize the column (kept per device). J and K, or the arrow keys on a row, move through the rows |
 | Work area | The row opened |
 | Inspector | What is known about it, and what can be done to it |
 | One pane | Overview, Offline copy, Notices, Settings, Tools and a member's own Inbox are the rail and one pane of blocks and cards |
@@ -107,12 +107,30 @@ then marked `exported`.
 
 Each route file's head lists its requests in full.
 
+## What is MyOrdbok's, and what is not yet
+
+The frame is MyOrdbok's rule for rule: the rail, the list column, the rows,
+the work area, the inspector, and Tools (`app/css/app.css`, the workspace
+part, carries its rules with Zotune's colours). What each section shows
+inside the work area is still Zotune's own, simpler than MyOrdbok's, and is
+brought over one section at a time:
+
+| Section | State |
+|---|---|
+| Frame, list head, rows, rail | MyOrdbok's |
+| Tools | MyOrdbok's: the command form, the command line, recent runs (`docs/releasing.md`); Zotune's own site jobs under them |
+| Overview and usage, Searches, Inbox, Members, Settings, Notices, Comments, Ratings, Contributions, Offline copy | Zotune's own layout inside MyOrdbok's frame |
+| Account | On the site's Settings page, not a workspace section |
+
+MyOrdbok's Studio, Questions, Votes, Guide and Sponsors have no counterpart.
+
 ## Code
 
 | Part | Path |
 |---|---|
 | Page, rail and sections | `app/js/views/workspace.js` |
-| Panes | `app/js/workspace/*.js` |
+| Panes | `app/js/workspace/*.js` (`frame.js` the rail and a list's three columns, `list-bar.js` a list's head and width, `tools.js` and `tool-runs.js` Tools) |
+| Tool commands | `shared/commands.js`, `scripts/run.mjs`, `.github/workflows/run.yml` |
 | Comments under an entry; notice bars; contact page | `app/js/components/comments.js`, `app/js/notices.js`, `app/js/views/contact.js` |
 | Routes | `worker/routes/*.js` |
 | Tables | `assets/db/migrations/0003_workspace.sql` |
