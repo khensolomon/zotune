@@ -24,8 +24,11 @@ session of its own (`worker/routes/link.js`, as MyOrdbok's).
 
 1. Settings › Sign in, in the app: `POST /api/link/start` gives a code
    (`ABCD-EFGH`) and a secret only the app holds.
-2. The app shows the code and opens `zotune.com/link?code=…` in the system
-   browser.
+2. The app shows the code and opens `zotune.com/link?code=…`: in the system
+   browser, or on iOS in Apple's sign-in sheet over the app
+   (`src-tauri/plugins/tauri-plugin-web-sheet`, ASWebAuthenticationSession),
+   as MyOrdbok does and the App Store asks. The sheet shares Safari's
+   sign-ins; the page, opened with `&sheet=1`, ends it on `zotune://linked`.
 3. The member signs in there and chooses **Link this device**
    (`app/js/views/link.js`). Only a page of the website can approve.
 4. The app, asking every four seconds with its secret
@@ -44,9 +47,6 @@ browser opens it (`src-tauri/src/policy.rs`).
 
 ## Not done
 
-- On iOS the website opens in Safari. MyOrdbok opens it in Apple's sign-in
-  sheet over the app (its `tauri-plugin-web-sheet`); the App Store may ask
-  for the same here.
 - Links to zotune.com opening in the installed app (Android App Links, iOS
   Universal Links).
 - The desktop apps updating themselves.

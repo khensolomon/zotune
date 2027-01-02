@@ -7,8 +7,12 @@
 #                   from Play.
 #   android-play    the bundle (.aab) for Google Play, signed with the upload
 #                   key (secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS,
-#                   ANDROID_KEY_PASSWORD). Kept as the run's artifact, to
-#                   upload in the Play Console.
+#                   ANDROID_KEY_PASSWORD). Kept as the run's artifact; with
+#                   upload ticked it is then put on the Play track chosen,
+#                   through the Play Developer API (secret
+#                   GOOGLE_PLAY_ACCOUNT; scripts/play-upload.mjs). Play's
+#                   API takes a bundle only after the app's first was
+#                   uploaded in the Play Console by hand.
 #   ios-testflight  the iOS app, signed through the App Store Connect API key
 #                   (secrets APPLE_API_ISSUER, APPLE_API_KEY, APPLE_API_KEY_P8;
 #                   Xcode makes the certificate and profile itself). With
@@ -32,9 +36,18 @@ on:
         required: true
         options: [android-apk, android-play, ios-testflight, desktop]
       upload:
-        description: 'ios-testflight: upload to App Store Connect (unticked: build only)'
+        description: 'Upload: android-play to the Play track, ios-testflight to App Store Connect (unticked: build only)'
         type: boolean
         default: false
+      track:
+        description: 'android-play: the Play track'
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      notes:
+        description: 'android-play: release notes (en-US, at most 500 characters); "Zotune <version>" when empty'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -172,6 +185,20 @@ jobs:
             zotune-*-test.apk
             zotune-play-*.aab
           if-no-files-found: error
+
+      # The bundle is kept as an artifact first, so a refused upload leaves
+      # it to upload by hand. Without upload the key is only tried: signed
+      # in, an edit opened and deleted again.
+      - name: To Play (${{ inputs.track }})
+        if: env.PLAY == 'true' && inputs.upload
+        env:
+          GOOGLE_PLAY_ACCOUNT: ${{ secrets.GOOGLE_PLAY_ACCOUNT }}
+          TRACK: ${{ inputs.track }}
+          NOTES: ${{ inputs.notes }}
+        run: node scripts/play-upload.mjs "zotune-play-$VERSION.aab" --track "$TRACK" --notes "${NOTES:-Zotune $VERSION}" --apply
+      - name: Not uploaded
+        if: env.PLAY == 'true' && !inputs.upload
+        run: echo "::notice::Built and signed, not uploaded. Run again with upload ticked to put it on a Play track, or upload the artifact in the Play Console."
 
   ios:
     name: iOS (TestFlight)
