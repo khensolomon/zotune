@@ -39,6 +39,20 @@ A code lasts ten minutes. The account card on the website lists the linked
 apps, each with **Sign it out**; signing out in the app ends only that app's
 session.
 
+## Only in the app
+
+`app/js/app-shell.js`, as MyOrdbok's app does at its start:
+
+| What | Where |
+|---|---|
+| The screen does not zoom (no pinch, no double tap); the text size follows the device's own setting | Phones and tablets |
+| A light tap is felt on the controls that keep a choice: a like, an answer, a switch, a tab (`tauri-plugin-haptics`, `capabilities/mobile.json`) | Phones and tablets |
+| A build older than the setting **Oldest app build still served** (`app.min`, Workspace → Settings → Apps) is asked to update, over everything (`shared/stores.js` has where) | Every app |
+| Check for updates, under Settings › About (`docs/releasing.md`, Desktop updates) | Desktop |
+
+The App Store's address is not in `shared/stores.js` yet: it carries the
+number the app record is given there.
+
 ## What the app leaves to the website
 
 The workspace, the providers' sign-in, adding another way to sign in, and

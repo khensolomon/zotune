@@ -1,5 +1,6 @@
 // Boot: shell, routes, shared search bar, keyboard shortcuts.
 
+import { startAppShell } from './app-shell.js';
 import { route, start, match, navigate } from './router.js';
 import { h, mount } from './dom.js';
 import { logo } from './logo.js';
@@ -147,6 +148,9 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   f.focus({ chosen: true });
 });
+
+// Inside the app only: no zoom and a tap felt on a phone, and the update screen for an old build.
+startAppShell();
 
 // Deep links from the operating system (desktop shell only).
 bridge?.onDeepLink?.((path) => navigate(path));

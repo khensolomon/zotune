@@ -2059,6 +2059,12 @@ h2 .info-btn { margin-left: 8px; }
 /* Under the home search box, as MyOrdbok: recent words (this device) and the most searched. */
 .home-lists { width: 100%; max-width: 680px; display: grid; gap: 22px; }
 .home-lists:empty { display: none; }
+/* The app's update screen (app-shell.js), as MyOrdbok's: over everything. */
+.app-update { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(4px); }
+.app-update-box { max-width: 360px; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); text-align: center; box-shadow: 0 12px 40px rgb(0 0 0 / 0.15); }
+.app-update-box h2 { margin: 0 0 8px; font-size: 20px; }
+.app-update-box p { margin: 0 0 18px; color: var(--body); }
+.app-update-go { display: inline-block; padding: 10px 22px; border-radius: 999px; background: var(--band); color: #fff; font-weight: 600; text-decoration: none; }
 /* Today (today.js), as MyOrdbok's: the word of the day. */
 .home-today { display: grid; gap: 10px; }
 .home-today:empty { display: none; }

@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.02.25 — 2027-01-02
+
+- The workspace's icons are MyOrdbok's own; in the apps: no zoom and a tap felt on phones, and an update screen for a build the site no longer serves
+
 ### v27.01.02.24 — 2027-01-02
 
 - Word of the day on the home page; Tools gains the stores: Play status, releases and listing, App Store status, listing, review and release; the store texts in store/

@@ -132,6 +132,9 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_window_state::Builder::new().skip_initial_state("main").build());
 
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_haptics::init());
+
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())

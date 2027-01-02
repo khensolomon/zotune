@@ -100,10 +100,13 @@ test('settings are read and changed by admins only, checked, and take effect at 
   const s = await site(TEAM);
   assert.equal((await s.get('Edith', 'settings')).status, 403);
   const { settings } = await (await s.get('Adam', 'settings')).json();
-  assert.deepEqual(settings.map((x) => x.key).sort(), ['comments.open', 'signin.apple', 'signup.open', 'site.readonly', 'usage.city', 'usage.counting', 'usage.keep', 'usage.live', 'usage.pulse', 'usage.staff']);
+  assert.deepEqual(settings.map((x) => x.key).sort(), ['app.min', 'comments.open', 'signin.apple', 'signup.open', 'site.readonly', 'usage.city', 'usage.counting', 'usage.keep', 'usage.live', 'usage.pulse', 'usage.staff']);
   assert.equal((await s.post('Edith', 'settings', { key: 'signup.open', value: 'off' })).status, 403);
   assert.equal((await s.post('Adam', 'settings', { key: 'no.such', value: 'on' })).status, 400);
   assert.equal((await s.post('Adam', 'settings', { key: 'signup.open', value: 'maybe' })).status, 400);
+  assert.equal((await s.post('Adam', 'settings', { key: 'app.min', value: -1 })).status, 400);
+  assert.equal((await s.post('Adam', 'settings', { key: 'app.min', value: 30 })).status, 200);
+  assert.equal((await s.post('Adam', 'settings', { key: 'app.min', value: 0 })).status, 200);
   const on = await s.post('Adam', 'settings', { key: 'site.readonly', value: 'on' });
   assert.equal(on.status, 200);
   assert.equal((await on.json()).settings.find((x) => x.key === 'site.readonly').value, 'on');
@@ -165,4 +168,18 @@ test('the Overview carries a member\'s own figures and the searches; editors the
   const admin = await (await s.get('Adam', 'workspace/overview')).json();
   assert.equal(typeof admin.unread, 'number');
   assert.ok(admin.site.version);
+});
+
+test('the app knows its build and its system, and every setting has a form', async () => {
+  const { buildOf, systemOf } = await import('../app/js/app-shell.js');
+  assert.equal(buildOf('27.01.02.25'), 25);
+  assert.equal(buildOf(''), null);
+  assert.equal(buildOf('27.1.2'), null);
+  assert.deepEqual(['android', 'ios', 'darwin', 'win32', 'linux'].map(systemOf), ['android', 'ios', 'desktop', 'desktop', 'desktop']);
+  const { GROUPS } = await import('../app/js/workspace/settings.js');
+  const s = await site(TEAM);
+  const { settings } = await (await s.get('Adam', 'settings')).json();
+  const forms = new Set(GROUPS.flatMap(([, g]) => Object.keys(g)));
+  assert.deepEqual(settings.map((x) => x.key).filter((k) => !forms.has(k)), [], 'a setting the workspace has no form for would stop the Settings page');
+  assert.deepEqual([...forms].filter((k) => !settings.some((x) => x.key === k)), []);
 });

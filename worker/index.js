@@ -77,8 +77,8 @@ const VERSION = pkg.version.replace('+', '.');
  * @param {Env} env
  */
 async function site(env) {
-  const [signin, set] = await Promise.all([providersOffered(env), getSettings(env, /** @type {const} */ (['usage.counting', 'usage.live', 'usage.pulse']))]);
-  return json({ signin, usage: { counting: set['usage.counting'], live: set['usage.live'], pulse: set['usage.pulse'] } }, { cache: 60 });
+  const [signin, set] = await Promise.all([providersOffered(env), getSettings(env, /** @type {const} */ (['usage.counting', 'usage.live', 'usage.pulse', 'app.min']))]);
+  return json({ signin, usage: { counting: set['usage.counting'], live: set['usage.live'], pulse: set['usage.pulse'] }, app: { min: set['app.min'] } }, { cache: 60 });
 }
 
 /**

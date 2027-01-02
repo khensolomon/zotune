@@ -135,7 +135,7 @@ test('writes come only from the site\'s own pages, and wait while the site is re
 test('the site names the sign-in providers that are configured', async () => {
   const e = env({ APP: d1(sqlite(MIGRATION)), GITHUB_CLIENT_ID: 'id', GITHUB_CLIENT_SECRET: 's', GOOGLE_CLIENT_ID: 'id' });
   const res = await get('/api/site', e);
-  assert.deepEqual(await res.json(), { signin: ['github'], usage: { counting: 'on', live: 'on', pulse: 60 } });
+  assert.deepEqual(await res.json(), { signin: ['github'], usage: { counting: 'on', live: 'on', pulse: 60 }, app: { min: 0 } });
   assert.equal(res.headers.get('cache-control'), 'public, max-age=60');
   assert.deepEqual(await (await get('/api/me', e)).json(), { member: null });
 });

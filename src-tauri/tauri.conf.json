@@ -16,7 +16,8 @@
     "security": {
       "capabilities": [
         "app",
-        "desktop"
+        "desktop",
+        "mobile"
       ]
     }
   },
@@ -56,12 +57,12 @@
     },
     "android": {
       "minSdkVersion": 26,
-      "versionCode": 24
+      "versionCode": 25
     },
     "iOS": {
       "developmentTeam": "AY23P8UZ8P",
       "minimumSystemVersion": "16.4",
-      "bundleVersion": "24"
+      "bundleVersion": "25"
     }
   },
   "plugins": {

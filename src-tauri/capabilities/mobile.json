@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "On a phone or tablet: a light tap felt on the controls that keep a choice (app/js/app-shell.js).",
+  "platforms": [
+    "android",
+    "iOS"
+  ],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "haptics:allow-selection-feedback",
+    "haptics:allow-impact-feedback"
+  ]
+}

@@ -29,7 +29,9 @@ export const SETTINGS = {
   'usage.pulse': { fallback: 60, valid: (v) => v === 30 || v === 60 || v === 120, about: 'Seconds between pulses: 30, 60 or 120.' },
   'usage.staff': { fallback: 'skipped', valid: (v) => v === 'skipped' || v === 'counted', about: 'Whether signed-in admins and owners are counted.' },
   'usage.city': { fallback: 'on', valid: onOff, about: 'Whether the city Cloudflare estimates is counted with the country.' },
-  'usage.keep': { fallback: 'forever', valid: (v) => v === 'forever' || v === '2y' || v === '1y', about: 'How long the daily totals stay: forever, 2y or 1y.' }
+  'usage.keep': { fallback: 'forever', valid: (v) => v === 'forever' || v === '2y' || v === '1y', about: 'How long the daily totals stay: forever, 2y or 1y.' },
+  // The apps (Android, iOS, desktop): a build below this is asked to update (app/js/app-shell.js).
+  'app.min': { fallback: 0, valid: (v) => Number.isInteger(v) && /** @type {number} */ (v) >= 0 && /** @type {number} */ (v) <= 2100000000, about: 'The oldest app build still served: an older one is asked to update. 0 serves every build.' }
 };
 
 /**

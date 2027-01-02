@@ -53,6 +53,16 @@ export const GROUPS = Object.freeze([
     }
   ],
   [
+    mark('Apps'),
+    {
+      'app.min': {
+        title: mark('Oldest app build still served'),
+        about: mark('An Android, iOS or desktop app below this build number is asked to update, over everything, and cannot be used until it does. The build is the last number of a version: 25 of 27.01.02.25. Raise it only when an old build can no longer work with the site.'),
+        number: { min: 1, max: 2100000000, unit: mark('build'), zero: mark('0 serves every build') }
+      }
+    }
+  ],
+  [
     mark('Counting use'),
     {
       'usage.counting': { title: mark('Count the app’s use'), about: mark('Whether devices send plain numbers of what they did (the Overview’s Use cards). Off: the site keeps nothing and the pages stop sending. Nothing names a reader or a device either way.'), choices: ON_OFF },
