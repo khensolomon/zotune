@@ -82,11 +82,11 @@ export default {
       overview: () => overviewPane(me),
       contributions: () => contributionsPanes(el, me, summary),
       ratings: () => ratingsPanes(el, me),
-      inbox: () => (admin && query.get('mine') !== '1' ? inboxPanes(el, summary) : messagesPane(admin, summary)),
+      inbox: () => (admin && query.get('mine') !== '1' ? inboxPanes(el, () => summary()) : messagesPane(() => summary())),
       offline: () => offlinePane(),
       searches: () => searchesPanes(el, { admin, editor: me.role !== 'member' }),
       comments: () => commentsPanes(el),
-      members: () => membersPanes(el, query),
+      members: () => membersPanes(el),
       notices: () => noticesPane(),
       settings: () => settingsPane(),
       tools: () => toolsPane()

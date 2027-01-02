@@ -1737,6 +1737,48 @@ a.ws-tile:hover::after, a.ws-tile:focus-visible::after { opacity: 1; transform: 
 .ws-line > span { display: grid; gap: 3px; flex: 1 1 260px; color: var(--ink); font-weight: 500; }
 .ws-line small { color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.45; }
 
+.ws-account-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.ws-account-head img { border-radius: 50%; object-fit: cover; }
+.ws-account-head h1 { margin: 0; font-size: 22px; }
+.ws-account-head .ws-quiet { margin: 2px 0 0; }
+.ws-you { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--line-soft); color: var(--muted); line-height: 18px; }
+.ws-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.ws-history span { color: var(--muted); }
+.ws-message { margin: 0; max-width: 680px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+.ws-answer { max-width: 680px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 10px; }
+.ws-answer h2 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.ws-answer p { margin: 0; }
+.ws-answer-to { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; color: var(--muted); }
+.ws-answer-to strong { color: var(--ink); overflow-wrap: anywhere; }
+.ws-answer-text { width: 100%; min-height: 96px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); color: var(--ink); font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; }
+.ws-answer-text:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 12%, transparent); }
+.ws-saved { display: flex; flex-wrap: wrap; gap: 6px; }
+.ws-saved-one { height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--ground); color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.ws-saved-one:hover { border-color: var(--brand); color: var(--ink); background: var(--term-tint); }
+.ws-answer-go { display: flex; flex-wrap: wrap; gap: 8px; }
+.ws-answer-go > * { height: 34px; padding: 0 16px; gap: 6px; }
+.ws-answer-go .ws-reply { width: auto; flex: none; }
+.ws-msgs { max-width: 720px; }
+.ws-msgs-lead { margin: 0 0 16px; color: var(--ink-2); }
+.ws-msgs-write { width: fit-content; height: 36px; padding: 0 16px; gap: 8px; margin-bottom: 22px; text-decoration: none; }
+.ws-msgs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.ws-msg { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--glass-solid); box-shadow: 0 1px 2px rgba(23, 32, 43, 0.04), 0 4px 14px rgba(23, 32, 43, 0.05); }
+.ws-msg-new { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.ws-msg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--muted); }
+.ws-msg-kind { font-weight: 600; color: var(--ink-2); }
+.ws-msg-state { margin-left: auto; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--ink-2); }
+.ws-msg-replied { border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); background: var(--term-tint); color: var(--ink); }
+.ws-msg-done { border-color: color-mix(in srgb, var(--good) 40%, var(--line)); color: var(--good); }
+.ws-msg-body { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+.ws-msg-answer { margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--brand); border-radius: 4px 10px 10px 4px; background: var(--term-tint); }
+.ws-msg-from { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; color: var(--muted); }
+.ws-msg-from strong { color: var(--ink); }
+.ws-msg-fresh { padding: 1px 8px; border-radius: 999px; background: var(--brand-fill); color: #fff; font-size: 11px; font-weight: 600; }
+.ws-msg-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+.ws-states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+.ws-reply { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; margin: 4px 0 8px; text-decoration: none; }
+/* A button alone in an inspector box keeps its height. */
+.ws-box > .ws-primary, .ws-box > .ws-secondary, .ws-box > .ws-danger { flex: none; }
 /* The sections still drawn Zotune's way, until each is brought over. */
 .ws-segments button { border: 0; background: none; font: inherit; cursor: pointer; }
 .ws-segments button { flex: 1; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--ink-2); text-decoration: none; }
@@ -1745,15 +1787,12 @@ a.ws-tile:hover::after, a.ws-tile:focus-visible::after { opacity: 1; transform: 
 .ws-segments.is-inline { margin: 0; display: inline-flex; }
 .ws-work { display: flex; flex-direction: column; gap: 16px; }
 
-.ws-message { margin: 0; max-width: 680px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.55; }
 .ws-entry { max-width: 760px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 15px; }
 .ws-type { padding: 7px 14px; background: var(--surface); font-size: 12px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); }
 .ws-entry .ws-line { display: flex; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
 .ws-entry .ws-line:last-child { border-bottom: none; }
 .ws-entry .ws-line > span:first-child { flex: none; width: 150px; color: var(--muted); font-size: 13px; }
 .ws-entry .ws-line > span:last-child { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.ws-answer { margin: 0; padding: 12px 14px; max-width: 680px; border-radius: 10px; background: var(--tint); display: grid; gap: 4px; }
-.ws-answer b { font-size: 12px; color: var(--muted); font-weight: 600; }
 .ws-fault { color: var(--bad); font-size: 13px; }
 .ws-pill { padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--body); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .ws-pill.is-bad { background: color-mix(in srgb, var(--bad) 12%, var(--bg)); color: var(--bad); }
