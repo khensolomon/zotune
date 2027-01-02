@@ -49,4 +49,3 @@ browser opens it (`src-tauri/src/policy.rs`).
 
 - Links to zotune.com opening in the installed app (Android App Links, iOS
   Universal Links).
-- The desktop apps updating themselves.

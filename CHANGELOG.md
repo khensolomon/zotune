@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.02.21 — 2027-01-02
+
+- The desktop apps keep themselves current, as Lai Siangtho's: signed installers on a GitHub release, and Check for updates in Settings
+
 ### v27.01.02.20 — 2027-01-02
 
 - As MyOrdbok: on iOS the website's sign-in opens in Apple's sheet over the app; the Play bundle can be put on a track from the workflow

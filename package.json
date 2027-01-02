@@ -1,6 +1,6 @@
 {
   "name": "zotune",
-  "version": "27.01.02+20",
+  "version": "27.01.02+21",
   "private": true,
   "description": "Zolai–English dictionary: web app with its API on a Cloudflare Worker, and the same app on the desktop, Android and iOS.",
   "license": "Apache-2.0",
