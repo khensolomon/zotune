@@ -84,7 +84,7 @@ export default {
       ratings: () => ratingsPanes(el, me),
       inbox: () => (admin && query.get('mine') !== '1' ? inboxPanes(el, summary) : messagesPane(admin, summary)),
       offline: () => offlinePane(),
-      searches: () => searchesPanes(el, me),
+      searches: () => searchesPanes(el, { admin, editor: me.role !== 'member' }),
       comments: () => commentsPanes(el),
       members: () => membersPanes(el, query),
       notices: () => noticesPane(),
