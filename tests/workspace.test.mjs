@@ -126,9 +126,10 @@ test('figures, days and "ago" read the same everywhere in the workspace', () => 
 
 test('the sections each level has, and the small parts the panes share', async () => {
   const { sectionsFor, sectionFor } = await import('../app/js/workspace/sections.js');
-  assert.deepEqual(sectionsFor('member').map((s) => s.id), ['overview', 'contributions', 'ratings', 'inbox', 'offline']);
-  assert.deepEqual(sectionsFor('editor').map((s) => s.id).slice(-2), ['searches', 'comments']);
-  assert.equal(sectionsFor('owner').length, 11);
+  assert.deepEqual(sectionsFor('member').map((s) => s.id), ['overview', 'contributions', 'ratings', 'offline', 'inbox']);
+  assert.deepEqual(sectionsFor('editor').map((s) => s.id).slice(1, 4), ['suggestions', 'comments', 'searches']);
+  assert.equal(sectionsFor('owner').length, 12);
+  assert.equal(sectionFor('suggestions', 'member'), 'overview');
   assert.equal(sectionFor('tools', 'editor'), 'overview');
   assert.equal(sectionFor('tools', 'admin'), 'tools');
   const path = /^\/(?!\/)[^\\]*$/;

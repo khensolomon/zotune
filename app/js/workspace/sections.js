@@ -3,12 +3,13 @@
 /** Sections in rail order, and the least level that has each. */
 export const SECTIONS = Object.freeze([
   { id: 'overview', label: 'Overview', least: 'member', group: 'home' },
-  { id: 'contributions', label: 'Contributions', least: 'member', group: 'own', badge: 'waiting' },
-  { id: 'ratings', label: 'Ratings', least: 'member', group: 'own' },
-  { id: 'inbox', label: 'Inbox', least: 'member', group: 'own', badge: 'mail' },
+  { id: 'suggestions', label: 'Suggestions', least: 'editor', group: 'work', badge: 'waiting' },
+  { id: 'comments', label: 'Comments', least: 'editor', group: 'work' },
+  { id: 'searches', label: 'Searches', least: 'editor', group: 'readers' },
+  { id: 'contributions', label: 'Contributions', least: 'member', group: 'readers' },
+  { id: 'ratings', label: 'Ratings', least: 'member', group: 'readers' },
   { id: 'offline', label: 'Offline copy', least: 'member', group: 'own' },
-  { id: 'searches', label: 'Searches', least: 'editor', group: 'edit' },
-  { id: 'comments', label: 'Comments', least: 'editor', group: 'edit' },
+  { id: 'inbox', label: 'Inbox', least: 'member', group: 'own', badge: 'mail' },
   { id: 'members', label: 'Members', least: 'admin', group: 'site' },
   { id: 'notices', label: 'Notices', least: 'admin', group: 'site' },
   { id: 'settings', label: 'Settings', least: 'admin', group: 'site' },

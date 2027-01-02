@@ -53,7 +53,7 @@ function yours(data, editor) {
     h(
       'div',
       { class: 'ws-tiles' },
-      editor ? tile(t('Waiting'), data.suggestions?.pending ?? 0, t('suggestions to review'), '/workspace?s=contributions', ICONS.document) : '',
+      editor ? tile(t('Waiting'), data.suggestions?.pending ?? 0, t('suggestions to review'), '/workspace?s=suggestions', ICONS.document) : '',
       data.unread === undefined ? tile(t('Inbox'), data.answers, t('new answers'), '/workspace?s=inbox', ICONS.inbox) : tile(t('Inbox'), data.unread, t('new messages'), '/workspace?s=inbox', ICONS.inbox),
       tile(t('Suggestions'), total, (s.pending ?? 0) ? t('{n} waiting', { n: s.pending ?? 0 }) : t('sent'), '/workspace?s=contributions', ICONS.suggest),
       tile(t('Approved'), (s.approved ?? 0) + (s.exported ?? 0), (s.exported ?? 0) ? t('{n} in the dictionary’s data', { n: s.exported }) : t('so far'), undefined, ICONS.check),
@@ -113,7 +113,7 @@ function review(data) {
     h(
       'div',
       { class: 'ws-grid ws-grid-thirds' },
-      pairs(t('Suggestions'), '/workspace?s=contributions', [
+      pairs(t('Suggestions'), '/workspace?s=suggestions', [
         [t('Waiting'), sug.pending ?? 0],
         [t('Approved, not yet exported'), sug.approved ?? 0],
         [t('Exported'), sug.exported ?? 0],

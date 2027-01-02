@@ -1779,7 +1779,60 @@ a.ws-tile:hover::after, a.ws-tile:focus-visible::after { opacity: 1; transform: 
 .ws-reply { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; margin: 4px 0 8px; text-decoration: none; }
 /* A button alone in an inspector box keeps its height. */
 .ws-box > .ws-primary, .ws-box > .ws-secondary, .ws-box > .ws-danger { flex: none; }
-/* The sections still drawn Zotune's way, until each is brought over. */
+.ws-comment { max-width: 760px; }
+.ws-comment-body { margin: 10px 0 18px; padding: 14px 16px; border-left: 3px solid var(--line); border-radius: 0 10px 10px 0; background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; color: var(--ink); }
+.ws-links a { font-size: 14px; }
+.ws-rating-is { display: flex; align-items: center; gap: 6px; }
+.ws-thumb-up { color: var(--brand); }
+.ws-thumb-down { color: var(--warn); }
+/* Offline copy, as MyOrdbok's: each part a row. Inside the workspace only; the site's Settings page has its own block. */
+.ws-offline .offline { max-width: 720px; }
+.ws-offline .offline-lead { color: var(--ink-2); }
+.ws-offline .offline-status:empty, .ws-offline .offline-use:empty { display: none; }
+.ws-offline .offline-packs { list-style: none; margin: 20px 0; padding: 0; display: grid; gap: 10px; }
+.ws-offline .offline-pack { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 16px; border: 1px solid var(--line-soft); border-radius: 12px; }
+.ws-offline .offline-have { border-color: var(--line); background: var(--surface); }
+.ws-offline .offline-text { display: grid; gap: 2px; min-width: 0; }
+.ws-offline .offline-text span { font-size: 14px; color: var(--ink-2); }
+.ws-offline .offline-text .offline-state { font-size: 13px; color: var(--muted); }
+.ws-offline .offline-text progress { width: 100%; height: 6px; margin-top: 6px; accent-color: var(--brand); }
+.ws-offline .offline-buttons { display: flex; gap: 8px; flex: none; }
+.ws-offline .offline-act, .ws-offline .offline-drop { height: 34px; padding: 0 14px; border-radius: 999px; font: 600 14px var(--font-ui); cursor: pointer; }
+.ws-offline .offline-act { border: none; background: var(--ink); color: var(--ground); }
+.ws-offline .offline-drop { border: 1px solid var(--line); background: var(--ground); color: var(--ink); }
+.ws-offline .offline-act:disabled, .ws-offline .offline-drop:disabled { opacity: 0.5; cursor: default; }
+.ws-offline .offline-note { font-size: 14px; color: var(--muted); }
+.ws-offline .offline-use { font-size: 13px; color: var(--muted); }
+.ws-entry { max-width: 760px; border: 1px solid var(--line-soft); border-radius: 10px; overflow: hidden; font-size: 15px; }
+.ws-entry > .ws-quiet { margin: 12px 14px; }
+.ws-line { display: flex; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line-soft); }
+.ws-line:last-child { border-bottom: none; }
+.ws-line :lang(my) { font-family: var(--font-my); }
+.ws-sign { width: 18px; flex: none; font-weight: 600; }
+.ws-n { font-size: 12px; font-weight: 400; color: var(--muted); }
+.ws-type { padding: 7px 14px; background: var(--surface); font-size: 12px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); }
+.ws-dim { color: var(--muted); }
+.ws-dim a, .ws-ctx a { color: inherit; }
+.ws-ctx { color: var(--ink-2); }
+.ws-del { background: rgba(200, 60, 40, 0.09); }
+.ws-del .ws-sign { color: var(--danger); }
+.ws-add { background: rgba(40, 150, 90, 0.11); }
+.ws-add .ws-sign { color: var(--good); }
+@keyframes ws-now-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--good) 12%, transparent); } }
+.ws-live-state { color: var(--online); font-weight: 600; }
+.ws-delete { display: grid; gap: 12px; margin-top: 12px; }
+.ws-delete p { margin: 0; color: var(--ink-2); font-size: 13px; }
+.ws-delete input { height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--ink); background: var(--ground); }
+.ws-linked h2 { margin: 0 0 4px; font-size: 16px; }
+.ws-devices { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.ws-devices li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+.ws-another-way { max-width: 520px; }
+.ws-another-way h2 { margin: 0 0 6px; font-size: 16px; }
+.ws-another-way p { margin: 0 0 6px; }
+.ws-also .ws-providers:empty, .ws-also:has(.ws-providers[hidden]) { display: none; }
+/* A suggestion's line: what the field is, over what was sent. */
+.ws-line-name { display: block; font-size: 12px; color: var(--muted); }
+/* Zotune's own parts inside MyOrdbok's frame: the Overview's Use board (usage.js) and what the site's own pages share. */
 .ws-segments button { border: 0; background: none; font: inherit; cursor: pointer; }
 .ws-segments button { flex: 1; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--ink-2); text-decoration: none; }
 .ws-segments button[aria-current='true'] { background: var(--ground); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(23, 32, 43, 0.1); }
@@ -1787,12 +1840,6 @@ a.ws-tile:hover::after, a.ws-tile:focus-visible::after { opacity: 1; transform: 
 .ws-segments.is-inline { margin: 0; display: inline-flex; }
 .ws-work { display: flex; flex-direction: column; gap: 16px; }
 
-.ws-entry { max-width: 760px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 15px; }
-.ws-type { padding: 7px 14px; background: var(--surface); font-size: 12px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); }
-.ws-entry .ws-line { display: flex; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
-.ws-entry .ws-line:last-child { border-bottom: none; }
-.ws-entry .ws-line > span:first-child { flex: none; width: 150px; color: var(--muted); font-size: 13px; }
-.ws-entry .ws-line > span:last-child { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ws-fault { color: var(--bad); font-size: 13px; }
 .ws-pill { padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--body); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .ws-pill.is-bad { background: color-mix(in srgb, var(--bad) 12%, var(--bg)); color: var(--bad); }
@@ -2032,7 +2079,6 @@ h2 .info-btn { margin-left: 8px; }
 .meant a { font-family: var(--serif); font-weight: 600; }
 /* A phone's width: a long address wraps, and a fact's name sits over its value. */
 .offline .meta-line { overflow-wrap: anywhere; }
-.ws-entry .ws-line { align-items: flex-start; justify-content: flex-start; flex-wrap: nowrap; }
 @media (max-width: 760px) { .ws-entry .ws-line { align-items: stretch; } }
 
 /* /link, where the website approves an app (views/link.js), as MyOrdbok's. */

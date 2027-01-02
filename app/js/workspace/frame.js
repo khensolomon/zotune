@@ -5,23 +5,24 @@
 //                 A name shows beside its icon at once while folded. On a
 //                 phone the rail is a floating bar: the logo, the section's
 //                 name, and the member's face opening a menu of sections.
-//   pane()        a section of one column
-//   listPanes()   a section with a list: rows on the left; the row opened
-//                 fills the work area and the inspector. On a phone the item
-//                 opens over the list, with a way back.
+//   pane()        a section of one column, for a fault said in place
+//   segments()    one row of choices, as buttons (the Overview's period)
+//
+// A section with a list builds its own three columns, as MyOrdbok's do
+// (list-bar.js, columns.js).
 
 import { h, icon } from '../dom.js';
 import { roleName } from '../account.js';
 import { num } from './format.js';
 import { sectionsFor } from './sections.js';
-import { listBar, listResizer } from './list-bar.js';
 
 const RAIL_KEY = 'zo:ws-rail';
 export const GLYPHS = {
   overview: ['M4 4h7v7H4z', 'M13 4h7v4h-7z', 'M13 10h7v10h-7z', 'M4 13h7v7H4z'],
   members: ['M9 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5z', 'M3.5 19c.8-3 2.8-4.5 5.5-4.5s4.7 1.5 5.5 4.5', 'M16 6.5a2.5 2.5 0 1 1 0 5', 'M17 14.8c1.8.5 3 1.9 3.5 4.2'],
   settings: ['M5 7h9', 'M18 7h1', 'M5 12h2', 'M11 12h8', 'M5 17h9', 'M18 17h1', 'M16 5v4', 'M9 10v4', 'M16 15v4'],
-  contributions: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
+  suggestions: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
+  contributions: ['M12 7v5l3 2', 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5', 'M4 4.5v3.5h3.5'],
   ratings: ['M12 19.5s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.5c0 5.6-7.5 10-7.5 10z'],
   inbox: ['M4 6.5h16v11H4z', 'M4 7l8 6 8-6'],
   offline: ['M12 4v10', 'M8 10.5l4 4 4-4', 'M5 19h14'],
@@ -164,7 +165,7 @@ export function rail(me, section, getRoot) {
     railTip(item, getRoot);
     return item;
   });
-  const current = sections.find((s) => s.id === section)?.label ?? 'Workspace';
+  const current = section === 'account' ? 'Account' : (sections.find((s) => s.id === section)?.label ?? 'Workspace');
 
   const arrow = icon(['M14.5 6.5 9 12l5.5 5.5', 'M5.5 5v14']);
   arrow.firstChild.setAttribute('class', 'ws-rail-arrow');
@@ -201,7 +202,7 @@ export function rail(me, section, getRoot) {
     { class: 'ws-menu', id: 'ws-menu', hidden: true },
     h('div', { class: 'ws-menu-who' }, h('span', { class: 'ws-rail-face ws-menu-face' }, face()), h('div', null, h('strong', null, me.name), h('span', null, roleName(me.role)))),
     h('nav', { class: 'ws-menu-list', 'aria-label': 'Workspace' }, sections.map((s, i) => h('a', { href: `/workspace?s=${s.id}`, class: starts(i) ? 'ws-menu-group' : null, 'aria-current': section === s.id ? 'page' : null }, icon(GLYPHS[s.id]), h('span', null, s.label), badge(s)))),
-    h('nav', { class: 'ws-menu-list', 'aria-label': 'More' }, link('/settings#account', GLYPHS.person, 'Account'), link('/about', GLYPHS.info, 'About'), link('/', GLYPHS.home, 'Back to the dictionary'))
+    h('nav', { class: 'ws-menu-list', 'aria-label': 'More' }, link('/workspace?s=account', GLYPHS.person, 'Account', { 'aria-current': section === 'account' ? 'page' : null }), link('/about', GLYPHS.info, 'About'), link('/', GLYPHS.home, 'Back to the dictionary'))
   );
   const setOpen = (open) => {
     panel.hidden = !open;
@@ -231,7 +232,7 @@ export function rail(me, section, getRoot) {
     more.node,
     h('span', { class: 'ws-rail-gap' }),
     toggle,
-    h('a', { href: '/settings#account', class: 'ws-rail-face ws-rail-me', title: `${me.name} · ${roleName(me.role)}`, 'aria-label': `Account: ${me.name}` }, h('span', { class: 'ws-rail-face-pic' }, face()), h('span', { class: 'ws-rail-label ws-rail-who', 'aria-hidden': 'true' }, h('b', null, me.name), h('small', null, roleName(me.role)))),
+    h('a', { href: '/workspace?s=account', class: 'ws-rail-face ws-rail-me', 'aria-current': section === 'account' ? 'page' : null, title: `${me.name} · ${roleName(me.role)}`, 'aria-label': `Account: ${me.name}` }, h('span', { class: 'ws-rail-face-pic' }, face()), h('span', { class: 'ws-rail-label ws-rail-who', 'aria-hidden': 'true' }, h('b', null, me.name), h('small', null, roleName(me.role)))),
     button,
     panel
   );
@@ -256,11 +257,7 @@ export function pane(cls, children, { narrow = false } = {}) {
   return [h('main', { class: ['ws-main', 'ws-pane', cls, narrow ? 'is-narrow' : null], 'aria-label': 'Work area' }, h('div', { class: 'ws-work' }, children))];
 }
 
-/**
- * One set of choices: [[value, label], …]; `pick(value)` on a click. Given
- * to listPanes as a control it is one of the list's filter groups (list-bar.js);
- * elsewhere it is the row of buttons itself.
- */
+/** One row of choices, as buttons: [[value, label], …]; `pick(value)` on a click. */
 export function segments(label, options, current, pick, cls = 'ws-segments') {
   const box = h('div', { class: cls, role: 'group', 'aria-label': label });
   const group = { title: label, options, current, fallback: current };
@@ -280,250 +277,4 @@ export function segments(label, options, current, pick, cls = 'ws-segments') {
   draw(current);
   box.group = group;
   return box;
-}
-
-export const box = (title, ...children) => h('section', { class: 'ws-box' }, title ? h('h2', null, title) : null, ...children);
-export const pair = (name, value) => h('p', { class: 'ws-pair' }, h('span', null, name), h('span', null, value));
-export const who = (person) => h('div', { class: 'ws-who' }, h('span', { class: 'ws-avatar' }, person?.avatar_url ? h('img', { src: person.avatar_url, alt: '', referrerpolicy: 'no-referrer' }) : (person?.name ?? '?').slice(0, 1).toUpperCase()), h('span', null, person?.name ?? 'A visitor'));
-
-/** A list control as a filter group: segments() as it is, a <select> by its options. */
-function groupOf(control) {
-  if (control.group) return control.group;
-  if (control instanceof HTMLSelectElement) {
-    const g = (control.group = {
-      title: control.getAttribute('aria-label') ?? 'Filter',
-      options: [...control.options].map((o) => [o.value, o.textContent]),
-      fallback: control.value,
-      get current() {
-        return control.value;
-      },
-      pick(value) {
-        control.value = value;
-        control.dispatchEvent(new Event('change'));
-      }
-    });
-    return g;
-  }
-  return null;
-}
-
-const paramOf = (title) => title.toLowerCase().replace(/[^a-z]+/g, '-');
-
-/**
- * A section with a list, laid out as MyOrdbok's (its columns.js): the list
- * on the left (list-bar.js head, rows, Show more), the chosen row in the
- * middle, its facts and actions on the right.
- *   title      the list's heading
- *   controls   the filters, most important first: segments() or a <select>;
- *              each is a group of the list's head, and one that is `hidden`
- *              is left out. A choice made is kept in the address.
- *   search     the filter field's placeholder, or null for none
- *   load       ({ q, offset, after }) → { items, more, note? }; note: the count beside the heading
- *   row        (item) → { word, time?, tag?, aside?, sub?, state?, unread?, off? }
- *   show       (item, api) → { crumb, out?: [label, href], work: nodes, inspector: nodes }
- *   empty      what the list says with nothing in it
- *   foot       a node under the rows (a download link)
- * `api.reload()` reads the list again and reopens the item; `api.refresh(item)`
- * redraws the open item from a changed copy; `api.redraw()` redraws the rows.
- * J and K, or the arrow keys on a row, move through the list.
- * Returns { panes, reload } for the view.
- */
-export function listPanes(root, { title, controls = [], search = null, load, row, show, empty = 'Nothing here.', foot = null, openFirst = false }) {
-  const count = h('span', null);
-  const ol = h('ol', { class: 'ws-rows' });
-  const more = h('button', { type: 'button', class: 'ws-more', hidden: true }, 'Show more');
-  const address = new URL(location.href);
-  const input = search ? h('input', { type: 'search', placeholder: search, 'aria-label': 'Filter the list', value: address.searchParams.get('q') ?? '' }) : null;
-  const head = h('div', { class: 'ws-list-top' });
-  const listPane = h('section', { class: 'ws-list', 'aria-label': title }, head, ol, more, foot ? h('div', { class: 'ws-list-foot' }, foot) : null);
-  const work = h('main', { class: 'ws-main', 'aria-label': 'Work area' });
-  const inspector = h('aside', { class: 'ws-inspector', 'aria-label': 'Details' });
-  const filters = controls.filter(Boolean).filter((c) => groupOf(c));
-
-  /** The address with `change` applied to it: { name: value | null }. */
-  const keep = (change) => {
-    const url = new URL(location.href);
-    for (const [name, value] of Object.entries(change)) {
-      if (value === null || value === '') url.searchParams.delete(name);
-      else url.searchParams.set(name, String(value));
-    }
-    return url;
-  };
-  const put = (change) => history.replaceState(history.state, '', keep(change));
-
-  /** The list's head, from the filters as they now stand. */
-  const bar = () => {
-    const shown = filters.filter((c) => !c.hidden).map((c) => c.group);
-    const groups = shown.map((g) => {
-      const param = paramOf(g.title);
-      return {
-        title: g.title,
-        current: String(g.current),
-        fallback: String(g.fallback),
-        choices: g.options.map(([value, label]) => ({ value: String(value), label })),
-        href: (value) => `${keep({ [param]: value === String(g.fallback) ? null : value, id: null }).pathname}${keep({ [param]: value === String(g.fallback) ? null : value, id: null }).search}`,
-        pick: (value) => {
-          const real = g.options.find(([v]) => String(v) === value)?.[0];
-          put({ [param]: value === String(g.fallback) ? null : value, id: null });
-          g.pick(real);
-          bar();
-        }
-      };
-    });
-    const rows = listBar({ title, count, groups, search: input, reset: groups.some((g) => g.current !== g.fallback) ? '#reset' : '' });
-    head.replaceChildren(...rows);
-    head.querySelector('.ws-more-wrap')?.addEventListener('click', (e) => {
-      if (!e.target.closest('.ws-more-reset')) return;
-      e.preventDefault();
-      for (const g of shown) if (String(g.current) !== String(g.fallback)) g.pick(g.fallback);
-      put(Object.fromEntries(shown.map((g) => [paramOf(g.title), null])));
-      bar();
-    });
-  };
-
-  let items = [];
-  let current = null;
-  let seq = 0;
-  const nothing = () => {
-    current = null;
-    delete root.dataset.open;
-    work.replaceChildren(h('p', { class: 'ws-empty' }, 'Choose an item from the list.'));
-    inspector.replaceChildren();
-  };
-  const key = (item) => item.id ?? item.term ?? null;
-  const api = {
-    reload: () => reload(true),
-    /** Draws the rows again from the items as they now are, without asking the server. */
-    redraw: () => draw(),
-    refresh: (item) => {
-      const i = items.indexOf(current);
-      if (i >= 0) items[i] = item;
-      draw();
-      open(item);
-    }
-  };
-  const open = (item) => {
-    current = item;
-    for (const b of ol.querySelectorAll('.ws-row')) b.setAttribute('aria-current', String(items[Number(b.dataset.at)] === item));
-    ol.querySelector('.ws-row[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
-    root.dataset.open = '';
-    if (key(item) !== null) put({ id: key(item) });
-    const shown = show(item, api);
-    const back = h('button', { type: 'button', class: 'ws-back', 'aria-label': 'Back to the list' }, icon(GLYPHS.back));
-    back.addEventListener('click', () => {
-      delete root.dataset.open;
-      window.scrollTo(0, 0);
-    });
-    work.replaceChildren(h('header', { class: 'ws-crumbs' }, back, h('span', null, title), h('span', { 'aria-hidden': 'true' }, '›'), h('span', { class: 'ws-crumb-word' }, shown.crumb), shown.out ? h('a', { class: 'ws-out', href: shown.out[1] }, shown.out[0]) : null), h('div', { class: 'ws-work' }, shown.work));
-    inspector.replaceChildren(...[shown.inspector].flat(Infinity).filter(Boolean));
-    work.scrollTop = 0;
-  };
-  const draw = () => {
-    ol.replaceChildren(
-      ...(items.length
-        ? items.map((item, at) => {
-            const r = row(item);
-            const side = r.aside ? h('span', { class: 'ws-row-count' }, r.aside) : r.tag ? h('span', { class: 'ws-role' }, r.tag) : r.time ? h('span', { class: 'ws-row-time' }, r.time) : null;
-            const b = h(
-              'button',
-              { type: 'button', class: ['ws-row', r.unread ? 'ws-row-unread' : null, r.off ? 'ws-row-done' : null], 'aria-current': String(item === current), dataset: { at: String(at) } },
-              h('span', { class: 'ws-row-top' }, h('span', { class: 'ws-row-word' }, r.word), side),
-              r.sub ? h('span', { class: 'ws-row-sub ws-row-line' }, r.sub) : null,
-              r.state ? h('span', { class: 'ws-row-state' }, r.state) : null
-            );
-            b.addEventListener('click', () => open(item));
-            return h('li', null, b);
-          })
-        : [h('li', { class: 'ws-none' }, empty)])
-    );
-  };
-  const fail = (err) => ol.replaceChildren(h('li', { class: 'ws-none ws-fault', role: 'alert' }, err instanceof Error ? err.message : String(err)));
-  const wide = () => matchMedia('(min-width: 761px)').matches;
-  let wanted = address.searchParams.get('id');
-  async function reload(keepOpen = false) {
-    const mine = ++seq;
-    const kept = keepOpen && current ? key(current) : wanted;
-    wanted = null;
-    try {
-      const data = await load({ q: input?.value.trim() ?? '', offset: 0 });
-      if (mine !== seq) return;
-      items = data.items;
-      more.hidden = !data.more;
-      count.textContent = data.note ?? '';
-      const again = kept === null ? null : items.find((i) => String(key(i)) === String(kept));
-      current = again ?? null;
-      draw();
-      if (again) open(again);
-      else if (openFirst && items.length && wide()) open(items[0]);
-      else nothing();
-    } catch (err) {
-      if (mine === seq) fail(err);
-    }
-  }
-  more.addEventListener('click', async () => {
-    more.disabled = true;
-    try {
-      const data = await load({ q: input?.value.trim() ?? '', offset: items.length, after: items.at(-1) });
-      items = [...items, ...data.items];
-      more.hidden = !data.more;
-      draw();
-    } catch (err) {
-      fail(err);
-    } finally {
-      more.disabled = false;
-    }
-  });
-  let timer = 0;
-  input?.addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      put({ q: input.value.trim() || null, id: null });
-      reload();
-    }, 250);
-  });
-  /** The row `by` after (or before) the one open. */
-  const step = (by) => {
-    const at = items.indexOf(current) + by;
-    if (at < 0 || at >= items.length) return;
-    open(items[at]);
-  };
-  ol.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    const rows = [...ol.querySelectorAll('.ws-row')];
-    const i = rows.indexOf(document.activeElement);
-    if (i < 0) return;
-    e.preventDefault();
-    const to = Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
-    rows[to].focus();
-    open(items[to]);
-  });
-  const keys = (e) => {
-    if (!root.isConnected) return document.removeEventListener('keydown', keys);
-    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return undefined;
-    const k = e.key.toLowerCase();
-    if (k !== 'j' && k !== 'k') return undefined;
-    e.preventDefault();
-    step(k === 'j' ? 1 : -1);
-    return undefined;
-  };
-  document.addEventListener('keydown', keys);
-
-  nothing();
-  // After the section has its list (its filters call list.reload()): the
-  // choices named in the address, then the first page.
-  queueMicrotask(() => {
-    let picked = false;
-    for (const c of filters) {
-      const g = c.group;
-      const asked = address.searchParams.get(paramOf(g.title));
-      const real = asked === null ? undefined : g.options.find(([v]) => String(v) === asked)?.[0];
-      if (real === undefined || String(real) === String(g.current)) continue;
-      g.pick(real);
-      picked = true;
-    }
-    bar();
-    listResizer(root, listPane);
-    if (!picked) reload();
-  });
-  return { panes: [listPane, work, inspector], reload: () => reload() };
 }

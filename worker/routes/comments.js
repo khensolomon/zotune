@@ -117,7 +117,7 @@ export async function moderate(request, env, actor, id) {
     return json({
       comments: results.slice(0, PAGE).map((r) => ({ id: Number(r.id), body: String(r.body), word: String(r.word), entry_id: String(r.entry_id), status: String(r.status), at: Number(r.created_at), by: Number(r.user_id), name: String(r.name) })),
       more: results.length > PAGE,
-      counts: Object.fromEntries(counts.results.map((c) => [String(c.status), Number(c.n)]))
+      counts: { visible: 0, hidden: 0, ...Object.fromEntries(counts.results.map((c) => [String(c.status), Number(c.n)])), week: Number((await db.prepare('SELECT count(*) AS n FROM comments WHERE created_at >= unixepoch() - 7 * 86400').first())?.n ?? 0) }
     });
   }
   if (request.method === 'POST' && /^\d+$/.test(id ?? '')) {

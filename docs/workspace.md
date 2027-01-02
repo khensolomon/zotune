@@ -29,7 +29,7 @@ it fills the window, and the site's header and footer give way.
 | List | A section with a list (Contributions, Ratings, Searches, Comments, Members, the admins' Inbox). Its head is three rows (`list-bar.js`): the title and a count; the filters, each a group of segments, with the ones that do not fit under ⋯ and a Reset there; the search field. A choice made is kept in the address. The line between the list and the work area is dragged to resize the column (kept per device). J and K, or the arrow keys on a row, move through the rows |
 | Work area | The row opened |
 | Inspector | What is known about it, and what can be done to it |
-| One pane | Overview, Offline copy, Notices, Settings, Tools and a member's own Inbox are the rail and one pane of blocks and cards |
+| One pane | Overview, Offline copy, Notices, Settings, Tools, Account and a member's own Inbox are the rail and one pane |
 
 Under 1000px the inspector sits under the work area. On a phone the rail is a
 floating bar (the logo, the section's name, and the member's face opening
@@ -107,29 +107,40 @@ then marked `exported`.
 
 Each route file's head lists its requests in full.
 
-## What is MyOrdbok's, and what is not yet
+## What is MyOrdbok's
 
-The frame is MyOrdbok's rule for rule: the rail, the list column, the rows,
-the work area, the inspector, and Tools (`app/css/app.css`, the workspace
-part, carries its rules with Zotune's colours). What each section shows
-inside the work area is still Zotune's own, simpler than MyOrdbok's, and is
-brought over one section at a time:
+The workspace is MyOrdbok's, section by section: each pane's code is its
+file there brought over (`app/js/workspace/mo.js` gives it the helpers it
+leans on, under their names there), and the stylesheet carries its rules
+with Zotune's colours.
 
-| Section | State |
-|---|---|
-| Frame, list head, rows, rail | MyOrdbok's |
-| Tools | MyOrdbok's: the command form, the command line, recent runs (`docs/releasing.md`); Zotune's own site jobs under them |
-| Overview and usage, Searches, Inbox, Members, Settings, Notices, Comments, Ratings, Contributions, Offline copy | Zotune's own layout inside MyOrdbok's frame |
-| Account | On the site's Settings page, not a workspace section |
+| Section | As MyOrdbok's | Zotune's own in it |
+|---|---|---|
+| Frame, rail, list head, rows | `frame.js`, `list-bar.js`, `columns.js` | |
+| Overview | Yours, Searches with the chart, Dictionary, Community, For editors | This site; the Use board (`usage.js`) |
+| Suggestions, Contributions | Two sections: the editors' queue (A, D, J, K); a member's own, grouped, with its progress | A suggestion is the fields of an entry, shown as added lines |
+| Comments | Visible or hidden, found by word, text or author | |
+| Searches | Labels by key and in bulk, every filter, a word day by day, the period's counts, CSV | The right spelling of a misspelling |
+| Ratings | Three columns: yours or the whole site's, meanings or whole entries; take one back | Likes, and the two questions asked of a meaning |
+| Offline copy | Each part a row | The three parts of Zotune's data |
+| Inbox | Admins: filters, saved answers, states by key, many at once. Members: their own messages | |
+| Members | Every filter, a member's figures, level cards, history | |
+| Notices | Grouped by state; form with a preview | One text, two kinds |
+| Settings | Cards of rows, switches, a dot off the default, jump links | Zotune's own settings |
+| Tools | The command form, the command line, recent runs | The site's own jobs under them |
+| Account | In the workspace (`?s=account`): sign-ins, linked apps, sign out, delete | Links to Credits and Contact |
 
-MyOrdbok's Studio, Questions, Votes, Guide and Sponsors have no counterpart.
+MyOrdbok's Studio, Questions, Votes, Guide and Sponsors have no counterpart:
+Zotune has no editing of entries in place, no quizzes and no donations.
+Not brought over inside a section: yearly and celebration notices, who last
+handled a message, and a member's offline downloads.
 
 ## Code
 
 | Part | Path |
 |---|---|
 | Page, rail and sections | `app/js/views/workspace.js` |
-| Panes | `app/js/workspace/*.js` (`frame.js` the rail and a list's three columns, `list-bar.js` a list's head and width, `tools.js` and `tool-runs.js` Tools) |
+| Panes | `app/js/workspace/*.js` (`frame.js` the rail, `list-bar.js` a list's head and width, `columns.js` a list's three columns, `mo.js` and `icons.js` what the sections lean on) |
 | Tool commands | `shared/commands.js`, `scripts/run.mjs`, `.github/workflows/run.yml` |
 | Comments under an entry; notice bars; contact page | `app/js/components/comments.js`, `app/js/notices.js`, `app/js/views/contact.js` |
 | Routes | `worker/routes/*.js` |
