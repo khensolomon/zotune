@@ -1,0 +1,292 @@
+# The apps, built for people: started by hand (Actions → Release the apps →
+# Run workflow), from the branch chosen there; master for anything that goes
+# to a store. apps.yml only proves each push still compiles.
+#
+#   android-apk     an APK to install on a phone for testing, signed with a
+#                   key made for this run only; it cannot update an install
+#                   from Play.
+#   android-play    the bundle (.aab) for Google Play, signed with the upload
+#                   key (secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS,
+#                   ANDROID_KEY_PASSWORD). Kept as the run's artifact, to
+#                   upload in the Play Console.
+#   ios-testflight  the iOS app, signed through the App Store Connect API key
+#                   (secrets APPLE_API_ISSUER, APPLE_API_KEY, APPLE_API_KEY_P8;
+#                   Xcode makes the certificate and profile itself). With
+#                   upload ticked it goes to App Store Connect, where it
+#                   reaches TestFlight; without, it is only built.
+#   desktop         the Linux, macOS and Windows installers, unsigned, as
+#                   artifacts.
+#
+# The store build number is the version's build (27.01.02+18: 18;
+# scripts/app-version.mjs, in src-tauri/tauri.conf.json). A store takes a
+# number once: the next upload comes from a later version
+# (node scripts/version.mjs --apply). The apps ask zotune.com only.
+name: Release the apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: What to build
+        type: choice
+        required: true
+        options: [android-apk, android-play, ios-testflight, desktop]
+      upload:
+        description: 'ios-testflight: upload to App Store Connect (unticked: build only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # r28 and later link for 16 KB memory pages by default (Play requires it
+  # of every 64-bit native library).
+  NDK_VERSION: 28.2.13676358
+  PLAY: ${{ inputs.build == 'android-play' }}
+
+jobs:
+  android:
+    name: Android (${{ inputs.build }})
+    if: inputs.build == 'android-apk' || inputs.build == 'android-play'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: The upload key, for a Play bundle
+        if: env.PLAY == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE" || { echo "::error::Secret ANDROID_KEYSTORE_BASE64 is missing (docs/releasing.md, The apps)"; exit 1; }
+          test -n "$ALIAS" || { echo "::error::Secret ANDROID_KEY_ALIAS is missing (docs/releasing.md, The apps)"; exit 1; }
+          test -n "$PASSWORD" || { echo "::error::Secret ANDROID_KEY_PASSWORD is missing (docs/releasing.md, The apps)"; exit 1; }
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks" \
+            || { echo "::error::ANDROID_KEYSTORE_BASE64 is not base64 text"; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$PASSWORD" -alias "$ALIAS" > /dev/null \
+            || { echo "::error::The keystore does not open with ANDROID_KEY_PASSWORD, or has no key named ANDROID_KEY_ALIAS"; exit 1; }
+
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install the NDK
+        run: |
+          sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
+          if [ -z "$sdkmanager" ]; then echo "::error::no sdkmanager under $ANDROID_HOME/cmdline-tools"; exit 1; fi
+          (yes || true) | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" --install "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm test
+      - name: Version
+        run: echo "VERSION=$(node -p "require('./package.json').version.replace('+', '-')")" >> "$GITHUB_ENV"
+
+      - name: The Android project, then its icons
+        run: |
+          npm run tauri -- android init --ci
+          npm run app:icons
+
+      # Play's floor: target Android 16 (API 36). The level comes from the
+      # Tauri CLI's template; a lower one stops here, before a refused upload.
+      - name: Target API level
+        if: env.PLAY == 'true'
+        run: |
+          level=$(grep -Eo 'targetSdk *= *[0-9]+' src-tauri/gen/android/app/build.gradle.kts | grep -Eo '[0-9]+$')
+          echo "targetSdk $level"
+          test -n "$level" && [ "$level" -ge 36 ] || { echo "::error::targetSdk is ${level:-missing}; Google Play requires 36 or higher"; exit 1; }
+
+      # A test APK: phones (arm). A Play bundle: every ABI Play serves; Play
+      # gives each device its own part.
+      - name: Build
+        env:
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
+          CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
+        run: |
+          if [ "$PLAY" = true ]; then
+            npm run tauri -- android build --aab --target aarch64 armv7 x86_64 i686
+          else
+            npm run tauri -- android build --apk --target aarch64 armv7
+          fi
+
+      - name: 16 KB memory pages
+        run: |
+          libs=$(find src-tauri/gen/android/app/src/main/jniLibs -path '*64*' -name '*.so')
+          test -n "$libs" || { echo "::error::No 64-bit native library was found to check"; exit 1; }
+          bad=0
+          for so in $libs; do
+            align=$(readelf -lW "$so" | awk '$1 == "LOAD" { print $NF }' | sort -u | tr '\n' ' ')
+            echo "$so: $align"
+            for a in $align; do [ $((a)) -ge 16384 ] || bad=1; done
+          done
+          [ $bad = 0 ] || { echo "::error::A 64-bit native library is not aligned for 16 KB pages"; exit 1; }
+
+      - name: Sign for testing
+        if: inputs.build == 'android-apk'
+        run: |
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk' | head -n 1)
+          test -n "$apk" || { echo "::error::No unsigned APK was built"; exit 1; }
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          keytool -genkeypair -keystore test.jks -alias test -keyalg RSA -keysize 2048 -validity 30 \
+            -storepass testpass -keypass testpass -dname "CN=Zotune test" > /dev/null
+          "$tools/zipalign" -f -P 16 4 "$apk" aligned.apk
+          "$tools/apksigner" sign --ks test.jks --ks-pass pass:testpass --key-pass pass:testpass \
+            --out "zotune-$VERSION-test.apk" aligned.apk
+
+      # A bundle is signed with jarsigner (apksigner is for APKs); Play then
+      # signs what it delivers with the app signing key it keeps.
+      - name: Sign for Play
+        if: env.PLAY == 'true'
+        env:
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          aab=$(find src-tauri/gen/android/app/build/outputs/bundle -name '*release*.aab' | head -n 1)
+          test -n "$aab" || { echo "::error::No release bundle was built"; exit 1; }
+          out="zotune-play-$VERSION.aab"
+          cp "$aab" "$out"
+          jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass "$PASSWORD" \
+            -sigalg SHA256withRSA -digestalg SHA-256 "$out" "$ALIAS" > /dev/null
+          jarsigner -verify "$out" > /dev/null || { echo "::error::The signed bundle does not verify"; exit 1; }
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: zotune-${{ inputs.build }}
+          path: |
+            zotune-*-test.apk
+            zotune-play-*.aab
+          if-no-files-found: error
+
+  ios:
+    name: iOS (TestFlight)
+    if: inputs.build == 'ios-testflight'
+    # Apple takes only builds made with the current SDK; this image carries
+    # Xcode 27, as MyOrdbok's release does.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: The iOS SDK
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk"
+          test "${sdk%%.*}" -ge 27 || { echo "::error::iOS SDK $sdk: App Store Connect takes only builds made with the iOS 27 SDK or later"; exit 1; }
+
+      # Xcode signs through this key: it makes the distribution certificate and
+      # profile itself, so none is kept anywhere.
+      - name: The App Store Connect API key
+        env:
+          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY }}
+          P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          test -n "$ISSUER" || { echo "::error::Secret APPLE_API_ISSUER is missing (docs/releasing.md, The apps)"; exit 1; }
+          test -n "$KEY_ID" || { echo "::error::Secret APPLE_API_KEY is missing (docs/releasing.md, The apps)"; exit 1; }
+          test -n "$P8" || { echo "::error::Secret APPLE_API_KEY_P8 is missing (docs/releasing.md, The apps)"; exit 1; }
+          grep -q 'BEGIN PRIVATE KEY' <<< "$P8" || { echo "::error::APPLE_API_KEY_P8 is not the .p8 file's text"; exit 1; }
+          dir="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$dir"
+          printf '%s\n' "$P8" > "$dir/AuthKey_$KEY_ID.p8"
+          {
+            echo "APPLE_API_ISSUER=$ISSUER"
+            echo "APPLE_API_KEY=$KEY_ID"
+            echo "APPLE_API_KEY_PATH=$dir/AuthKey_$KEY_ID.p8"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      # Keyed by the Xcode in use: a cache made with another Xcode links
+      # against one not installed.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: xcode-27
+
+      - name: The Xcode project, then its icons
+        run: |
+          npm run tauri -- ios init --ci
+          npm run tauri -- icon assets/icons/ios.png -o src-tauri/icons
+      - name: Build
+        run: npm run tauri -- ios build --export-method app-store-connect
+
+      - name: The app
+        run: |
+          ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -n 1)
+          test -n "$ipa" || { echo "::error::No .ipa was built"; exit 1; }
+          echo "IPA=$ipa" >> "$GITHUB_ENV"
+      - name: Upload to App Store Connect
+        if: inputs.upload
+        run: xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
+      - name: Not uploaded
+        if: ${{ !inputs.upload }}
+        run: echo "::notice::Built and signed, not uploaded. Run again with upload ticked to send it to App Store Connect."
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$HOME/.appstoreconnect"
+
+  # Unsigned: macOS and Windows warn on first open (docs/releasing.md).
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    if: inputs.build == 'desktop'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-24.04, args: '' }
+          - { name: macOS, os: macos-latest, args: '--target universal-apple-darwin' }
+          - { name: Windows, os: windows-latest, args: '' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install the webview
+        if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev build-essential file rpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.name == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run tauri -- build ${{ matrix.args }}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: zotune-desktop-${{ matrix.name }}
+          path: |
+            src-tauri/target/**/release/bundle/deb/*.deb
+            src-tauri/target/**/release/bundle/rpm/*.rpm
+            src-tauri/target/**/release/bundle/appimage/*.AppImage
+            src-tauri/target/**/release/bundle/dmg/*.dmg
+            src-tauri/target/**/release/bundle/nsis/*.exe
+          if-no-files-found: error
