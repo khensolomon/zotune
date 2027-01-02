@@ -1,0 +1,10 @@
+Zotune is a free Zolai–English dictionary. Everything in it can be read without an account: searching, meanings, examples and the offline download. No demo account is needed.
+
+SIGN-IN (optional)
+Sign in with Apple, Google or GitHub lets a reader like an entry, say whether a meaning is correct and helpful, suggest a correction and comment. The app shows a short code and opens zotune.com in Apple's own sign-in sheet (ASWebAuthenticationSession) over the app, where the reader signs in and approves the code. The account, and everything kept with it, can be deleted by its owner at zotune.com/workspace?s=account (Delete the account).
+
+PURCHASES
+None. The app is free, has no advertising and no in-app purchase.
+
+CONTENT
+The dictionary's data is the project's own, published openly. Comments are written by signed-in members; a reader can hide a writer's comments or report one, and editors hide comments that break the terms (zotune.com/terms).

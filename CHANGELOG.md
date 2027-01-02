@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.02.24 — 2027-01-02
+
+- Word of the day on the home page; Tools gains the stores: Play status, releases and listing, App Store status, listing, review and release; the store texts in store/
+
 ### v27.01.02.23 — 2027-01-02
 
 - Every workspace section as MyOrdbok's: Overview, Suggestions and Contributions, Comments, Searches, Ratings, Offline copy, Inbox, Members, Notices, Settings and Account

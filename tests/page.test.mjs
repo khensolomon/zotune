@@ -113,3 +113,23 @@ test('the API is limited by address where the guard is on: writing more strictly
   assert.deepEqual([...toml.matchAll(/namespace_id = "(\d+)"/g)].map((m) => m[1]), ['2101', '2102', '2201', '2202']);
   assert.equal([...toml.matchAll(/API_GUARD = "1"/g)].length, 2);
 });
+
+test('the word of the day is one headword, the same all day and another the next', async () => {
+  const { site } = await import('./helpers/site.mjs');
+  const { dayNumber, summaryParts } = await import('../worker/routes/today.js');
+  const s = await site();
+  assert.deepEqual(await (await s.get(null, 'today?day=2027-01-02')).json(), { day: '2027-01-02', word: null }, 'before the headwords are loaded');
+  assert.equal((await s.get(null, 'today?day=tomorrow')).status, 400);
+  const add = s.raw.prepare('INSERT INTO headwords (key, word, summary) VALUES (?1, ?2, ?3)');
+  for (const [k, w, sum] of [['itna', 'itna', '(noun): love'], ['lungdam', 'lungdam', '(verb): thank'], ['inn', 'inn', '(noun): house'], ['a', 'a', '(pron): he'], ['itnahi', 'itna hi', '(phrase): it is love']]) add.run(k, w, sum);
+  const a = await (await s.get(null, 'today?day=2027-01-02')).json();
+  assert.ok(['itna', 'lungdam', 'inn'].includes(a.word), 'a single word with a meaning, 3 letters or more');
+  assert.deepEqual(a, await (await s.get(null, 'today?day=2027-01-02')).json());
+  assert.ok(a.type && a.gloss);
+  const days = new Set();
+  for (let d = 1; d <= 28; d++) days.add((await (await s.get(null, `today?day=2027-02-${String(d).padStart(2, '0')}`)).json()).word);
+  assert.equal(days.size, 3, 'over a month every eligible word has its day');
+  assert.notEqual(dayNumber('2027-01-02'), dayNumber('2027-01-03'));
+  assert.deepEqual(summaryParts('(noun, verb): love, affection'), { type: 'noun, verb', gloss: 'love, affection' });
+  assert.deepEqual(summaryParts('love'), { type: '', gloss: 'love' });
+});

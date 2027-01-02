@@ -2057,6 +2057,26 @@ h2 .info-btn { margin-left: 8px; }
 /* Under the home search box, as MyOrdbok: recent words (this device) and the most searched. */
 .home-lists { width: 100%; max-width: 680px; display: grid; gap: 22px; }
 .home-lists:empty { display: none; }
+/* Today (today.js), as MyOrdbok's: the word of the day. */
+.home-today { display: grid; gap: 10px; }
+.home-today:empty { display: none; }
+.home-today-word { padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: 0 1px 2px rgba(31, 28, 25, 0.04), 0 6px 18px rgba(31, 28, 25, 0.05); display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.home-today-word p { margin: 0; }
+.home-today-eyebrow { font: 600 12px/1.4 var(--ui); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.home-today-head { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.home-today-head a { color: var(--ink); text-decoration: none; }
+.home-today-head a:hover { color: var(--puan); }
+.home-today-head em { font-size: 15px; font-weight: 400; color: var(--muted); }
+.home-today-gloss { font-size: 18px; line-height: 1.5; color: var(--body); }
+.today-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.today-btn { min-height: 40px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 15px; text-decoration: none; cursor: pointer; }
+.today-btn:hover { background: var(--surface); color: var(--ink); }
+.today-btn .icon { width: 16px; height: 16px; }
+.today-btn.today-primary { border-color: var(--band); background: var(--band); color: #fff; font-weight: 600; }
+.today-btn.today-primary:hover { filter: brightness(1.06); }
+.today-btn:focus-visible { outline: 2px solid var(--puan); outline-offset: 2px; }
+.today-said { font-size: 12px; color: var(--muted); }
+.today-said:empty { display: none; }
 .home-group[hidden] { display: none; }
 .home-group-head { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 12px; }
 .home-group h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }

@@ -112,15 +112,26 @@ list` prints every command.
 | `database migrations [--apply]` | Lists the migrations not yet applied; with `--apply`, applies them |
 | `database headwords [--apply]` | Loads the dictionary's headwords for search engines (`docs/search-engines.md`) |
 | `database grant --email … --role … [--apply]` | Gives a member a level (`docs/accounts.md`) |
+| `google status` | What every Play track holds |
 | `google build apk` | A test APK |
 | `google build bundle [--track …] [--notes …] [--apply]` | The Play bundle; with `--apply`, onto the track |
+| `google release promote --from … --to … [--code …] [--rollout …] [--notes …] [--apply]` | A tested release onto another track |
+| `google release rollout|halt|resume --track … [--apply]` | Widen, stop or resume a staged rollout |
+| `google listing [--part …] [--language …] [--apply]` | The Play listing from `store/play/` (`store/README.md`) |
+| `apple status` | The App Store versions and the newest builds |
 | `apple build testflight [--apply]` | The iOS app; with `--apply`, to TestFlight |
+| `apple listing [--part …] [--apply]` | The version being prepared, from `store/app-store/` |
+| `apple review build [--build …] [--apply]` | Chooses the build for the version being prepared |
+| `apple review submit [--release …] [--apply]` | Sends the version for review |
+| `apple release [--apply]` | Releases the approved version |
 | `desktop build [--apply]` | The installers; with `--apply`, a GitHub release |
 
 A command that changes something only shows what it would do without
 `--apply` (Tools: Check only / Do it). Each run is titled by its command,
 and Tools lists the recent runs with what each found, read from GitHub's
-public API. A script is given only the secrets its command names.
+public API; the newest Google and Apple status also shows beside their forms.
+A script is given only the secrets its command names. One command runs at a
+time.
 
 ## The database
 

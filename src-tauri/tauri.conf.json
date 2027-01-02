@@ -56,12 +56,12 @@
     },
     "android": {
       "minSdkVersion": 26,
-      "versionCode": 23
+      "versionCode": 24
     },
     "iOS": {
       "developmentTeam": "AY23P8UZ8P",
       "minimumSystemVersion": "16.4",
-      "bundleVersion": "23"
+      "bundleVersion": "24"
     }
   },
   "plugins": {

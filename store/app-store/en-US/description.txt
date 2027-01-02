@@ -1,0 +1,20 @@
+Zotune is a free Zolai–English dictionary. Look up a word in Zolai or in English and read its meanings, with examples of use and the words built on it.
+
+WHAT IS IN IT
+• More than 54,000 Zolai headwords with their meanings in English
+• Example sentences in Zolai with their English
+• The forms of a word, and the words built on it
+• An English lexicon beside the meanings, for the English words themselves
+• Search in Zolai or in English, with suggestions as you type
+• A misspelt word is shown its right spelling
+
+OFFLINE
+The dictionary is kept on your device: words are found without a connection. The example sentences and the English lexicon are larger and are downloaded only when you ask for them.
+
+NO ACCOUNT NEEDED
+Reading and searching need no account. Signing in with Google, GitHub or Apple is optional: it lets you like entries, say whether a meaning is correct and helpful, suggest changes and write comments.
+
+FREE, WITHOUT ADS
+Zotune has no advertising and sells nothing. It counts how it is used in plain numbers that name no reader and no device, and that can be switched off in Settings.
+
+The dictionary's data is open, and so is the app: https://github.com/khensolomon/zotune

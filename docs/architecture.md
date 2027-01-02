@@ -257,6 +257,10 @@ Built as MyOrdbok's is, piece by piece. In place now:
   pages over them.
 - **Home**: under the search box, this device's recent words and the words
   found most this week (`GET /api/searches/popular`).
+- **Word of the day** (`worker/routes/today.js`, `app/js/today.js`): one
+  headword a day, the same for everyone, on the home page with a way to
+  share it. Picked from the `headwords` table by the day's own number; no
+  table of days is kept.
 
 - **Search engines** (`docs/search-engines.md`): each headword's page carries
   its title and one sentence, written by the Worker from the table

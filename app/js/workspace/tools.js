@@ -11,7 +11,10 @@
 // (line() and parse(), shared), so what is shown here is what will run.
 //
 // Below, the Run workflow's recent runs and, opened, what each found, read
-// from GitHub without a key (tool-runs.js): the repository is public. Last,
+// from GitHub without a key (tool-runs.js): the repository is public. The
+// newest Google and Apple status runs also show beside their forms (what
+// each track holds; the version being prepared and the builds), so a version
+// code or build number is picked from what is there. Last,
 // the jobs done with the site's own API: the totals of use worked out now,
 // the approved suggestions exported, old search counts deleted, and whether
 // the headwords search engines read are the dictionary's.
@@ -32,6 +35,8 @@ const KEY = 'zo:tools';
 
 /** A short name for the run, for finding it on GitHub. */
 const runId = () => Math.random().toString(36).slice(2, 7);
+
+
 const cap = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** The last command chosen here, by its words (per device). */
@@ -59,6 +64,10 @@ export async function toolsPane() {
   const copy = (h('button', { type: 'button', class: 'tools-copy' }, 'Copy'));
   const copyGh = (h('button', { type: 'button', class: 'tools-copy-gh' }, 'Copy as gh'));
   const copied = h('span', { class: 'tools-copied', role: 'status' });
+
+  /**
+   * A row of choices, one pressed.
+   */
   const row = (label, options, current, name, pick) =>
     h(
       'div',
@@ -74,6 +83,8 @@ export async function toolsPane() {
         }),
       ),
     );
+
+  /** The first command whose words start so. */
   const first = (words) => (COMMANDS.find((c) => words.every((w, i) => c.words[i] === w)));
 
   const draw = () => {
@@ -85,6 +96,7 @@ export async function toolsPane() {
       row('Task', tasks, task, cap, (w) => select(first([g, w]))),
       ...(actions.length ? [row(cap(task), actions, action, cap, (w) => select(first([g, task, w])))] : []),
       h('p', { class: 'tools-about' }, command.title),
+      overview(g),
     );
     fields.replaceChildren(...Object.entries(command.fields).map(([name, f]) => field(name, f)));
     modes.hidden = !command.changes;
@@ -103,6 +115,8 @@ export async function toolsPane() {
     );
     show();
   };
+
+  
   const select = (next) => {
     command = next;
     values = {};
@@ -118,8 +132,6 @@ export async function toolsPane() {
 
   /**
    * One field, as its description says.
-   * @param {string} name
-   * @param {import('#shared/commands.js').Field} f
    */
   const field = (name, f) => {
     const id = `tools-${name}`;
@@ -128,7 +140,8 @@ export async function toolsPane() {
     if (f.choices) input = (h('select', { id }, f.choices.map((c) => h('option', { value: c, selected: String(value) === c }, f.names?.[c] ?? c))));
     else if (f.type === 'text' && (f.max ?? 0) > 80) input = (h('textarea', { id, rows: 2, maxlength: f.max }, String(value)));
     else
-      input = (        h('input', { id, type: f.type === 'text' ? 'text' : 'number', value: String(value), ...(f.min !== undefined ? { min: f.min } : {}), ...(f.max !== undefined ? { max: f.max } : {}), ...(f.type === 'int' ? { step: 1 } : {}), ...(f.type === 'text' && f.max ? { maxlength: f.max } : {}) })
+      input = (
+        h('input', { id, type: f.type === 'text' ? 'text' : 'number', value: String(value), ...(f.min !== undefined ? { min: f.min } : {}), ...(f.max !== undefined ? { max: f.max } : {}), ...(f.type === 'int' ? { step: 1 } : {}), ...(f.type === 'text' && f.max ? { maxlength: f.max } : {}) })
       );
     input.addEventListener('input', () => {
       const raw = input.value;
@@ -154,6 +167,8 @@ export async function toolsPane() {
     }
     copied.textContent = '';
   };
+
+  
   const toClipboard = async (text, said) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -165,9 +180,40 @@ export async function toolsPane() {
   copy.addEventListener('click', () => toClipboard(code.textContent ?? '', `Copied (run ${run})`));
   copyGh.addEventListener('click', () => toClipboard(`gh workflow run run.yml -R khensolomon/zotune -f command='${(code.textContent ?? '').replace(/'/g, `'\\''`)}'`, 'Copied as a gh command'));
 
+  /** The newest status findings, per group (google, apple). */
+  const known = {};
+  /** What the newest status run of a group found, beside its forms. */
+  const overview = (g) => {
+    const k = known[g];
+    if (!k?.data) return '';
+    const when = `from the Status run of ${new Date(k.at).toLocaleString()}`;
+    if (g === 'google' && k.data.tracks) {
+      const rows = Object.entries(k.data.tracks).flatMap(([track, list]) =>
+        (list).map((r) => h('tr', null, h('td', null, track), h('td', null, h('b', null, r.codes.join(', ') || '–')), h('td', null, `${r.status}${r.share ? ` · ${Math.round(r.share * 100)} %` : ''}`))),
+      );
+      return h('div', { class: 'tools-known' }, h('span', { class: 'tools-label' }, 'On the tracks ', h('small', null, when)), h('table', null, h('tbody', null, rows)));
+    }
+    if (g === 'apple') {
+      const p = k.data.preparing;
+      // The newest few builds of each platform (iOS, macOS).
+      const all = (k.data.builds ?? []);
+      const builds = [...new Set(all.map((b) => b.platform ?? 'iOS'))].flatMap((pl) => all.filter((b) => (b.platform ?? 'iOS') === pl).slice(0, 3));
+      return h(
+        'div',
+        { class: 'tools-known' },
+        h('span', { class: 'tools-label' }, 'App Store Connect ', h('small', null, when)),
+        h('p', null, p ? `Being prepared${p.platform ? ` (${p.platform})` : ''}: ${p.version}, build ${p.build ?? 'not chosen yet'}` : 'No version being prepared'),
+        h('table', null, h('tbody', null, builds.map((b) => h('tr', null, h('td', null, b.platform ?? 'iOS'), h('td', null, h('b', null, b.build)), h('td', null, b.version), h('td', null, b.expired ? 'expired' : b.state))))),
+      );
+    }
+    return '';
+  };
+
   const runsList = h('ul', { class: 'tools-runs' });
   const runsNote = h('p', { class: 'tools-runs-note' });
   let timer;
+
+  /** A run's line, as it was understood. */
   const understood = (text) => {
     try {
       return parse(text).summary;
@@ -176,7 +222,7 @@ export async function toolsPane() {
     }
   };
 
-  /** @param {import('./tool-runs.js').ToolRun} r */
+  
   const state = (r) => (r.status !== 'completed' ? (r.status === 'queued' ? 'Queued' : 'Running') : r.conclusion === 'success' ? 'Done' : r.conclusion === 'cancelled' ? 'Cancelled' : 'Failed');
 
   /** What a run found, under its row. */
@@ -184,6 +230,11 @@ export async function toolsPane() {
     if (!f) return h('p', { class: 'tools-quiet' }, 'Nothing reported (yet).');
     if (f.error) return h('p', { class: 'tools-problem' }, f.error);
     const parts = [];
+    if (f.data?.tracks) {
+      parts.push(h('table', null, h('tbody', null, Object.entries(f.data.tracks).flatMap(([track, list]) => (list).map((r) => h('tr', null, h('td', null, track), h('td', null, r.codes.join(', ')), h('td', null, r.status)))))));
+    } else if (f.data?.builds) {
+      if (f.data.preparing) parts.push(h('p', null, `Being prepared: ${f.data.preparing.version}, build ${f.data.preparing.build ?? 'not chosen yet'}`));
+    }
     if (f.last) parts.push(h('pre', { class: 'tools-last' }, f.last));
     return h('div', null, parts);
   };
@@ -219,6 +270,16 @@ export async function toolsPane() {
           return h('li', null, head, more);
         }),
       );
+      // The newest finished status of each group, beside the forms.
+      for (const g of ['google', 'apple']) {
+        const r = runs.find((x) => x.status === 'completed' && x.conclusion === 'success' && x.line.startsWith(`${g} status`));
+        if (!r || known[g]?.at === r.at) continue;
+        const f = await finding(r);
+        if (f?.data) {
+          known[g] = { at: r.at, data: f.data };
+          if (command.words[0] === g) draw();
+        }
+      }
       if (runs.some((r) => r.status !== 'completed') && runsList.isConnected) timer = setTimeout(refresh, POLL);
     } catch (err) {
       runsNote.textContent = err instanceof Error ? err.message : String(err);
@@ -234,8 +295,7 @@ export async function toolsPane() {
 
   draw();
   refresh();
-  return [
-    h(
+  return [h(
     'main',
     { class: 'ws-main ws-account ws-settings ws-tools', 'aria-label': 'Tools', lang: 'en' },
     h(
@@ -275,8 +335,7 @@ export async function toolsPane() {
       h('section', { class: 'tools-card tools-recent', 'aria-label': 'Recent runs' }, h('div', { class: 'tools-recent-head' }, h('h2', null, 'Recent runs'), again), runsNote, runsList),
       h('section', { class: 'tools-site', 'aria-label': 'On this site' }, h('h2', null, 'On this site'), h('div', { class: 'tools-site-cards' }, rollupTool(), exportTool(), pruneTool(), headwordsTool())),
     ),
-  )
-  ];
+  )];
 }
 
 const tool = (title, about, ...body) => h('section', { class: 'tools-card' }, h('span', { class: 'tools-label' }, title), h('p', { class: 'tools-about' }, about), ...body);

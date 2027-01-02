@@ -7,7 +7,7 @@
  *
  * A command line is words, then fields, then at most --apply:
  *
- *   google build bundle --track internal --notes "…" --apply
+ *   google release promote --from internal --to production --rollout 20 --notes "…" --apply
  *
  * Words name the command (group, task, action). A field is --name value,
  * a value with spaces in quotes ("…" or '…', a backslash escaping the next
@@ -38,11 +38,13 @@ const PLAY = ['GOOGLE_PLAY_ACCOUNT'];
 const APPLE = ['APPLE_API_ISSUER', 'APPLE_API_KEY', 'APPLE_API_KEY_P8'];
 const UPDATER = ['TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD'];
 const TRACKS = ['internal', 'alpha', 'beta', 'production'];
+const TRACK_NAMES = { internal: 'internal', alpha: 'closed testing', beta: 'open testing', production: 'production' };
 const TRACK_LABELS = Object.freeze({ internal: 'internal testing', alpha: 'alpha · closed testing', beta: 'beta · open testing', production: 'production' });
 const ROLES = ['owner', 'admin', 'editor', 'member'];
 
 const mode = (apply) => (apply ? '' : ' (check only)');
 const flags = (apply) => (apply ? ['--apply'] : []);
+const share = (v) => (Number(v.rollout ?? 100) < 100 ? `, ${v.rollout} %` : '');
 
 export const COMMANDS = Object.freeze([
   // The database (beta and live share it)
@@ -84,6 +86,16 @@ export const COMMANDS = Object.freeze([
   },
   // Google Play
   {
+    words: ['google', 'status'],
+    title: 'What every Play track holds',
+    runs: 'linux',
+    secrets: PLAY,
+    changes: false,
+    fields: {},
+    argv: () => ['scripts/play-release.mjs', 'status'],
+    summary: () => 'Google · status',
+  },
+  {
     words: ['google', 'build', 'apk'],
     title: 'An APK to install on a phone for testing; it cannot update an install from Play',
     runs: 'build',
@@ -106,7 +118,79 @@ export const COMMANDS = Object.freeze([
     build: (v, apply) => ({ build: 'android-play', track: String(v.track), notes: String(v.notes ?? ''), upload: apply }),
     summary: (v, apply) => `Google · bundle → ${v.track}${mode(apply)}`
   },
+  {
+    words: ['google', 'release', 'promote'],
+    title: 'A tested release onto another track',
+    runs: 'linux',
+    secrets: PLAY,
+    changes: true,
+    fields: {
+      from: { type: 'choice', choices: TRACKS, names: TRACK_LABELS, default: 'internal', label: 'From' },
+      to: { type: 'choice', choices: TRACKS, names: TRACK_LABELS, default: 'production', label: 'To' },
+      code: { type: 'int', min: 1, label: 'Version code', help: 'Empty: the newest on "From"' },
+      rollout: { type: 'number', min: 1, max: 100, default: 100, label: 'Rollout, % of users' },
+      notes: { type: 'text', max: 500, label: 'Release notes', help: 'Empty: the release keeps its own' },
+    },
+    argv: (v, apply) => ['scripts/play-release.mjs', 'promote', '--from', String(v.from), '--to', String(v.to), ...(v.code ? ['--code', String(v.code)] : []), '--rollout', String(v.rollout), ...(v.notes ? ['--notes', String(v.notes)] : []), ...(apply ? ['--apply'] : [])],
+    summary: (v, apply) => `Google · release ▸ promote ${TRACK_NAMES[String(v.from)]} → ${TRACK_NAMES[String(v.to)]}${v.code ? ` (${v.code})` : ''}${share(v)}${mode(apply)}`,
+  },
+  {
+    words: ['google', 'release', 'rollout'],
+    title: 'Widen a staged rollout (100 completes it)',
+    runs: 'linux',
+    secrets: PLAY,
+    changes: true,
+    fields: {
+      track: { type: 'choice', choices: TRACKS, names: TRACK_LABELS, default: 'production', label: 'Track' },
+      rollout: { type: 'number', min: 1, max: 100, required: true, label: 'Rollout, % of users' },
+    },
+    argv: (v, apply) => ['scripts/play-release.mjs', 'rollout', '--track', String(v.track), '--rollout', String(v.rollout), ...(apply ? ['--apply'] : [])],
+    summary: (v, apply) => `Google · release ▸ rollout on ${TRACK_NAMES[String(v.track)]} to ${v.rollout} %${mode(apply)}`,
+  },
+  {
+    words: ['google', 'release', 'halt'],
+    title: 'Stop a staged rollout where it is',
+    runs: 'linux',
+    secrets: PLAY,
+    changes: true,
+    fields: { track: { type: 'choice', choices: TRACKS, names: TRACK_LABELS, default: 'production', label: 'Track' } },
+    argv: (v, apply) => ['scripts/play-release.mjs', 'halt', '--track', String(v.track), ...(apply ? ['--apply'] : [])],
+    summary: (v, apply) => `Google · release ▸ halt on ${TRACK_NAMES[String(v.track)]}${mode(apply)}`,
+  },
+  {
+    words: ['google', 'release', 'resume'],
+    title: 'Resume a halted rollout',
+    runs: 'linux',
+    secrets: PLAY,
+    changes: true,
+    fields: { track: { type: 'choice', choices: TRACKS, names: TRACK_LABELS, default: 'production', label: 'Track' } },
+    argv: (v, apply) => ['scripts/play-release.mjs', 'resume', '--track', String(v.track), ...(apply ? ['--apply'] : [])],
+    summary: (v, apply) => `Google · release ▸ resume on ${TRACK_NAMES[String(v.track)]}${mode(apply)}`,
+  },
+  {
+    words: ['google', 'listing'],
+    title: 'The store listing from store/play/',
+    runs: 'linux',
+    secrets: PLAY,
+    changes: true,
+    fields: {
+      part: { type: 'choice', choices: ['all', 'texts', 'screenshots', 'icon', 'feature'], default: 'all', label: 'What to send' },
+      language: { type: 'text', max: 10, default: 'all', label: 'Language', help: 'all, or a code such as en-US' },
+    },
+    argv: (v, apply) => ['scripts/play-listing.mjs', '--only', String(v.part), '--language', String(v.language), ...(apply ? ['--apply'] : [])],
+    summary: (v, apply) => `Google · listing ▸ ${v.part}${v.language !== 'all' ? ` (${v.language})` : ''}${mode(apply)}`,
+  },
   // App Store
+  {
+    words: ['apple', 'status'],
+    title: 'The App Store versions and the newest builds',
+    runs: 'linux',
+    secrets: APPLE,
+    changes: false,
+    fields: {},
+    argv: () => ['scripts/app-store.mjs', 'status'],
+    summary: () => 'Apple · status',
+  },
   {
     words: ['apple', 'build', 'testflight'],
     title: 'The iOS app, built and signed; with Do it, sent to App Store Connect for TestFlight',
@@ -116,6 +200,46 @@ export const COMMANDS = Object.freeze([
     fields: {},
     build: (_v, apply) => ({ build: 'ios-testflight', upload: apply }),
     summary: (_v, apply) => `Apple · TestFlight${mode(apply)}`
+  },
+  {
+    words: ['apple', 'listing'],
+    title: 'The version being prepared, from store/app-store/',
+    runs: 'linux',
+    secrets: APPLE,
+    changes: true,
+    fields: { part: { type: 'choice', choices: ['all', 'texts', 'screenshots'], default: 'all', label: 'What to send' } },
+    argv: (v, apply) => ['scripts/app-store.mjs', 'listing', '--only', String(v.part), ...(apply ? ['--apply'] : [])],
+    summary: (v, apply) => `Apple · listing ▸ ${v.part}${mode(apply)}`,
+  },
+  {
+    words: ['apple', 'review', 'build'],
+    title: 'Choose the build for the version being prepared',
+    runs: 'linux',
+    secrets: APPLE,
+    changes: true,
+    fields: { build: { type: 'int', min: 1, label: 'Build number', help: 'Empty: the newest processed' } },
+    argv: (v, apply) => ['scripts/app-store.mjs', 'build', ...(v.build ? ['--build', String(v.build)] : []), ...(apply ? ['--apply'] : [])],
+    summary: (v, apply) => `Apple · review ▸ choose build ${v.build || 'newest'}${mode(apply)}`,
+  },
+  {
+    words: ['apple', 'review', 'submit'],
+    title: 'Send the version for review',
+    runs: 'linux',
+    secrets: APPLE,
+    changes: true,
+    fields: { release: { type: 'choice', choices: ['manual', 'after-approval'], default: 'manual', label: 'Once approved', help: 'manual: you release it' } },
+    argv: (v, apply) => ['scripts/app-store.mjs', 'submit', '--release', String(v.release), ...(apply ? ['--apply'] : [])],
+    summary: (v, apply) => `Apple · review ▸ submit, released ${v.release === 'manual' ? 'by hand' : 'when approved'}${mode(apply)}`,
+  },
+  {
+    words: ['apple', 'release'],
+    title: 'Release the approved version',
+    runs: 'linux',
+    secrets: APPLE,
+    changes: true,
+    fields: { },
+    argv: (v, apply) => ['scripts/app-store.mjs', 'release', ...(apply ? ['--apply'] : [])],
+    summary: (v, apply) => `Apple · release ▸ the approved version${mode(apply)}`,
   },
   // Desktop
   {

@@ -54,9 +54,9 @@ jobs:
     if: needs.plan.outputs.runs == 'linux'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # One change to the database at a time.
+    # One tool command at a time: two must not change the database or a store's release together.
     concurrency:
-      group: database
+      group: tools
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
@@ -71,6 +71,10 @@ jobs:
       # scripts/run.mjs passes on none but those.
       - env:
           COMMAND: ${{ inputs.command }}
+          GOOGLE_PLAY_ACCOUNT: ${{ contains(format(',{0},', needs.plan.outputs.secrets), ',GOOGLE_PLAY_ACCOUNT,') && secrets.GOOGLE_PLAY_ACCOUNT || '' }}
+          APPLE_API_ISSUER: ${{ contains(format(',{0},', needs.plan.outputs.secrets), ',APPLE_API_ISSUER,') && secrets.APPLE_API_ISSUER || '' }}
+          APPLE_API_KEY: ${{ contains(format(',{0},', needs.plan.outputs.secrets), ',APPLE_API_KEY,') && secrets.APPLE_API_KEY || '' }}
+          APPLE_API_KEY_P8: ${{ contains(format(',{0},', needs.plan.outputs.secrets), ',APPLE_API_KEY_P8,') && secrets.APPLE_API_KEY_P8 || '' }}
           CLOUDFLARE_API_TOKEN: ${{ contains(format(',{0},', needs.plan.outputs.secrets), ',CLOUDFLARE_API_TOKEN,') && secrets.CLOUDFLARE_API_TOKEN || '' }}
           CLOUDFLARE_ACCOUNT_ID: ${{ contains(format(',{0},', needs.plan.outputs.secrets), ',CLOUDFLARE_ACCOUNT_ID,') && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
         run: node scripts/run.mjs "$COMMAND"
