@@ -11,6 +11,7 @@ Zotune sets no cookies for advertising or statistics. If you sign in, one cookie
 - **Your theme and your recent words**, in the browser's local storage (`zotune.theme`, `zotune.recent`).
 - **Usage counts not yet sent, and your choice about sending them** (`zo:usage`, `zo:usage-counts`). See [Privacy](/privacy).
 - **Comments you chose to hide or have reported**, so they stay hidden on this device (`zo:hidden-writers`, `zo:reported-comments`).
+- **In the app, its own sign-in** once linked to your account (`zo:app-token`).
 - **How the workspace's rail is shown** (`zo:ws-rail`), and, for one visit only, the notices you closed (`zo:notices-closed`).
 
 Apart from the usage counts, and the likes, answers and suggestions of a signed-in member, these never leave your device. Clearing the site's data in your browser removes them.

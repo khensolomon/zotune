@@ -19,6 +19,7 @@ import { startCounting } from './counting.js';
 import { send } from './actions.js';
 import { showNotices } from './notices.js';
 import contact from './views/contact.js';
+import link from './views/link.js';
 
 const bridge = window.zotune;
 // The apps (src-tauri/bridge.js): is-desktop or is-mobile, and the system's name.
@@ -39,6 +40,7 @@ route('/terms', markdownPage('terms', 'Terms'));
 route('/cookies', markdownPage('cookies', 'Cookies'));
 route('/credits', credits);
 route('/contact', contact);
+route('/link', link);
 // Earlier addresses of the parts that Settings now holds.
 const moved = (to) => ({ nav: null, layout: 'page', title: 'Settings', render: () => navigate(to, { replace: true }) });
 route('/me', moved('/settings#words'));
@@ -120,8 +122,8 @@ async function render({ path }) {
 
 removeLeftovers();
 start(render);
-// The site counts its own use (docs/usage.md); the apps have no API to send to.
-if (!bridge) startCounting();
+// The site counts its own use (docs/usage.md), from the website and the apps alike.
+startCounting();
 
 // What waits in the outbox goes when a member is signed in (actions.js).
 const sendOutbox = () => send().catch((err) => console.warn('zotune: not sent yet:', err.message));
@@ -129,8 +131,8 @@ sendOutbox();
 window.addEventListener('online', sendOutbox);
 document.addEventListener('zo:member', sendOutbox);
 
-// Notices the site's admins scheduled (notices.js); the apps have no API to ask.
-if (!bridge) showNotices(view);
+// Notices the site's admins scheduled (notices.js).
+showNotices(view);
 
 // "/" focuses search from anywhere outside a text field.
 document.addEventListener('keydown', (e) => {

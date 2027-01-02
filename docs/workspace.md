@@ -120,6 +120,5 @@ Each route file's head lists its requests in full.
 
 ## Not built yet
 
-- Linking the apps to an account, so they send and count too.
 - Like counts and others' answers shown on an entry; a member's likes brought to a new device.
 - Sponsors.

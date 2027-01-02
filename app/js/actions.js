@@ -5,7 +5,7 @@
 // (worker/routes/contribute.js) as things are queued, at start, on coming
 // back online and on signing in. What the server takes leaves the outbox;
 // what it refuses stays, with the server's reason, until removed in
-// Settings. Signed out, or in the apps, everything waits. Bookmarks are the
+// Settings. Signed out, everything waits. Bookmarks are the
 // device's own and are never queued.
 
 import * as store from './store.js';

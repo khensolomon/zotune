@@ -24,6 +24,9 @@ serde_json = "1"
 [dependencies]
 tauri = { version = "~2.13", features = [] }
 tauri-plugin-opener = "2.7"
+# The API of zotune.com, asked from the page through the shell (app/js/api.js):
+# a page of the app is not of the site's origin, and sends no cookie.
+tauri-plugin-http = "2"
 # zotune:// links the system opens the app with (src/links.rs).
 tauri-plugin-deep-link = "2.4"
 # tauri::generate_context! refers to it.

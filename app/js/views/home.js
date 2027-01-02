@@ -52,11 +52,10 @@ export default {
     ctx.registerField(field);
     const tryRow = h('div', { class: 'try' }, chips(FIRST));
     // Under the search box, as MyOrdbok: this device's recent words, and the
-    // words found most this week (the site's; the apps have no API to ask).
+    // words found most this week (the site's).
     const recent = recentWords();
     const most = h('div', { class: 'home-group', hidden: true });
-    if (!window.zotune)
-      get('/api/searches/popular').then(
+    get('/api/searches/popular').then(
         (p) => p.words.length && most.replaceWith(group('Searched most this week', p.words.map((w) => w.term), false)),
         (err) => console.warn('zotune: the most searched words were not read:', err.message)
       );

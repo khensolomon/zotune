@@ -199,11 +199,11 @@ function symbolsNote(q) {
 /**
  * What editors said a misspelling should be (the workspace's Searches):
  * asked of the site once the page is drawn, and shown above the guesses.
- * The apps have no API to ask; offline, there is simply no line.
+ * Offline, there is simply no line.
  */
 function meantLine(word) {
   const line = h('p', { class: 'meant', hidden: true });
-  if (!window.zotune && /^[\p{L}\p{N}][\p{L}\p{N}' -]{0,59}$/u.test(word))
+  if (/^[\p{L}\p{N}][\p{L}\p{N}' -]{0,59}$/u.test(word))
     get('/api/searches/meant', { term: word.toLowerCase() }).then(
       (out) => {
         if (!out.means) return;
@@ -827,8 +827,7 @@ async function showEntry(root, entry, query) {
   );
   const article = root.querySelector('article.entry');
   const aside = root.querySelector('aside.aside');
-  // The site's comments; the apps have no API to ask (account.js).
-  if (!window.zotune) article.append(commentsBlock(entry));
+  article.append(commentsBlock(entry));
   return fitAside(article, aside);
 }
 

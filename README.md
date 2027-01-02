@@ -49,6 +49,7 @@ generates them in each run. `npm run app:icons` writes the icons into them
 | `docs/accounts.md` | Sign-in (Google, GitHub, Apple), levels, and where the secrets are kept |
 | `docs/workspace.md` | The workspace: its sections, who may change what, and its API |
 | `docs/usage.md` | The site's own counting of its use, and how to set it up |
+| `docs/apps.md` | The apps: how they talk to the site, and linking an app to an account |
 | `docs/search-engines.md` | What search engines read: a page per headword, the sitemap, and loading the headwords |
 | `.github/workflows/` | `deploy.yml`: tests on every push, `dev` to beta, `master` to live; `apps.yml`: the apps; `database.yml`: migrations and levels, run by hand |
 | `tests/` | Unit tests |

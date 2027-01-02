@@ -19,7 +19,7 @@
 
 import { h, mount } from '../dom.js';
 import * as account from '../account.js';
-import { get } from '../api.js';
+import { get, siteUrl } from '../api.js';
 import { navigate } from '../router.js';
 import { accountCard } from '../components/account-card.js';
 import { pane, rail, railOpen } from '../workspace/frame.js';
@@ -53,8 +53,9 @@ export default {
     const query = new URLSearchParams(location.search);
     const error = account.signInError(query.get('error'), query.get('missing'));
     const back = safeReturn(query.get('return'));
-    if (!account.available()) {
-      mount(root, alone('ws-signin', 'The workspace opens on the website for now: zotune.com/workspace.', h('p', null, h('a', { href: '/' }, 'Back to the dictionary'))));
+    // As MyOrdbok's app: the workspace and the sign-in are the website's.
+    if (account.inApp()) {
+      mount(root, alone('ws-signin', 'The workspace opens on the website.', h('p', null, h('a', { class: 'you-workspace', href: siteUrl('/workspace'), target: '_blank', rel: 'noopener' }, 'Open zotune.com/workspace')), h('p', null, h('a', { href: '/' }, 'Back to the dictionary'))));
       return;
     }
     const me = await account.member({ fresh: true });

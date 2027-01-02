@@ -3,8 +3,8 @@
 // see what the dictionary lacks (worker/routes/searches.js).
 //
 // Only a word or a short phrase is sent, never a sentence, an address or a
-// number, and nothing about who asked. Nothing is sent from the apps, nor
-// while Send usage counts is off (Settings).
+// number, and nothing about who asked. Nothing is sent while Send usage
+// counts is off (Settings).
 
 import { post } from './api.js';
 import { counting, used } from './used.js';
@@ -14,7 +14,7 @@ let warned = false;
 /** `q` is the query as query.js classified it; `found` whether an entry answered it. */
 export function looked(q, found) {
   used(found ? 'look' : 'miss');
-  if (window.zotune || !counting() || navigator.webdriver) return;
+  if (!counting() || navigator.webdriver) return;
   if (q.kind !== 'word' && q.kind !== 'phrase') return;
   const term = q.clean.toLowerCase();
   if (!term || term.length > 60) return;

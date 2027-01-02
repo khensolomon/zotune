@@ -11,6 +11,7 @@
 import { h, icon } from '../dom.js';
 import { get, post } from '../api.js';
 import { used } from '../used.js';
+import { inApp } from '../account.js';
 import { ago, num } from '../workspace/format.js';
 
 const BODY_MAX = 2000;
@@ -187,7 +188,7 @@ export function commentsBlock(entry) {
 
   const writer = (open, me) => {
     if (!open) return h('p', { class: 'comments-note' }, 'Comments are closed for now.');
-    if (!me) return h('div', { class: 'comments-compose' }, face(null), h('a', { class: 'comments-input comments-signin', href: `/workspace?return=${encodeURIComponent(location.pathname + location.search)}` }, 'Sign in to add a comment'));
+    if (!me) return h('div', { class: 'comments-compose' }, face(null), h('a', { class: 'comments-input comments-signin', href: inApp() ? '/settings#account' : `/workspace?return=${encodeURIComponent(location.pathname + location.search)}` }, 'Sign in to add a comment'));
     const idle = 'Add a comment…';
     const hint = 'Add a comment: a usage, a correction, a question…';
     const box = h('textarea', { class: 'comments-input', rows: 1, maxlength: BODY_MAX, dir: 'auto', placeholder: idle, 'aria-label': 'Your comment' });

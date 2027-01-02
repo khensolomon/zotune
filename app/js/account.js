@@ -9,11 +9,13 @@
 // header and open views listen for `zo:member` on the document to follow
 // changes.
 //
-// The apps (window.zotune) are not served by the site and have no /api of
-// their own; linking an app to an account is a later step. `available()`
-// says so, and nothing is asked of the network there.
+// The apps (window.zotune) are not served by the site: they ask zotune.com
+// with a session of their own, given when the member links the app
+// (components/app-link.js). `inApp()` says which this is; what only the
+// website does (the providers' sign-in, the workspace, deleting the account)
+// the app leaves to it.
 
-import { get, post } from './api.js';
+import { appToken, get, post, setAppToken } from './api.js';
 
 export const PROVIDER_NAMES = Object.freeze({ google: 'Google', github: 'GitHub', apple: 'Apple' });
 
@@ -63,9 +65,14 @@ export function providerOrder(list, agent = globalThis.navigator?.userAgent ?? '
   return [own, ...list.filter((p) => p !== own)];
 }
 
-/** Whether this copy of the app has the site's API behind it. */
+/** Whether this is the app (src-tauri/), not a page of the website. */
+export function inApp() {
+  return Boolean(globalThis.window?.zotune);
+}
+
+/** Whether the site's API can be asked: always, since the apps ask zotune.com. */
 export function available() {
-  return !window.zotune;
+  return true;
 }
 
 let current = null;
@@ -75,9 +82,20 @@ let current = null;
  * @returns {Promise<object | null>}
  */
 export function member({ fresh = false } = {}) {
-  if (!available()) return Promise.resolve(null);
+  // An app that was never linked has nobody to ask about.
+  if (inApp() && !appToken()) {
+    if (fresh || !current) {
+      current = Promise.resolve(null);
+      document.dispatchEvent(new CustomEvent('zo:member', { detail: null }));
+    }
+    return current;
+  }
   if (!current || fresh) {
-    const asked = get('/api/me').then((body) => body.member ?? null);
+    const asked = get('/api/me').then((body) => {
+      // The session was ended elsewhere (the account card on the website): the app forgets it.
+      if (inApp() && !body.member) setAppToken(null);
+      return body.member ?? null;
+    });
     current = asked;
     // A failed check is not kept: the next one asks again.
     asked.catch(() => {
@@ -104,6 +122,7 @@ export function providers() {
 
 export async function signOut() {
   await post('/api/auth/signout');
+  if (inApp()) setAppToken(null);
   await member({ fresh: true });
 }
 

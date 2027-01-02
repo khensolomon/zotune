@@ -1,6 +1,6 @@
 // The site's count of its own use, for the workspace's Overview
 // (worker/routes/counting.js, docs/usage.md). Ported from MyOrdbok.
-// The apps (window.zotune) have no API of their own yet and count nothing.
+// The apps count the same way, under their own platform's name.
 /**
  * Plain numbers with nothing
  * that names the device or the reader, and never what was looked up,

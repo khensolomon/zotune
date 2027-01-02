@@ -35,6 +35,10 @@ When you sign in, the provider tells Zotune only this:
 
 From Google, Zotune asks for the `openid`, `email` and `profile` permissions and nothing else. It cannot read your mail, contacts, calendar, files or anything else in your Google account, and it never asks to.
 
+### The apps
+
+The Android, iPhone, iPad and desktop apps sign in through the website: the app shows a code, and you approve it on zotune.com while signed in. The app is then given a sign-in of its own, kept on that device for up to a year. Your account lists the linked apps, and each can be signed out from there.
+
 ### How it is used
 
 - Your name and picture are shown to you, and beside the comments you write.
@@ -61,7 +65,7 @@ Once a day, and as plain numbers only, your browser says: how many entries were 
 
 A word or short phrase you look up is counted with whether the dictionary had it, so editors can add what is missing. Sentences, addresses and numbers are never sent, and nothing says who looked a word up.
 
-None of this names you or your device, and none of it is tied to an account. You can turn it off under [Settings](/settings#counts), Send usage counts; what was gathered and not yet sent is then dropped. The apps count nothing.
+None of this names you or your device, and none of it is tied to an account. You can turn it off under [Settings](/settings#counts), Send usage counts; what was gathered and not yet sent is then dropped. The apps count the same way, and say which kind of device they run on (Android, iPhone or iPad, a computer).
 
 Until 31 December 2026 the site could send usage statistics to Google Analytics if you allowed it; that has ended, and what it left in your browser is removed the next time you open zotune.
 

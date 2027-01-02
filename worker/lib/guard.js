@@ -12,8 +12,23 @@
  */
 import { AppError } from '../../shared/errors.js';
 
+const APP = /^(android|ios|desktop)\/\d\d\.\d\d\.\d\d[+.]\d+$/;
+
+/**
+ * The Zotune app's own name for itself, "android/27.01.02+18", or null for a
+ * browser. A page of another site cannot send this header (no CORS is
+ * answered), so a request that carries it was not made by a page the reader
+ * happened to open: the Worker takes its writes without the Origin check,
+ * and its session from the bearer token alone.
+ * @param {Request} request
+ */
+export function appOf(request) {
+  const named = request.headers.get('x-zotune-app') ?? '';
+  return APP.test(named) ? named : null;
+}
+
 const FREE = new Set(['health', 'auth']);
-const WRITTEN = new Set(['comments', 'messages', 'contribute', 'workspace']);
+const WRITTEN = new Set(['comments', 'messages', 'contribute', 'workspace', 'link', 'devices']);
 
 /** @param {string[]} parts  the path after /api @param {string} method */
 export function limitFor(parts, method) {

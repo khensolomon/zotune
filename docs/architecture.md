@@ -264,7 +264,10 @@ Built as MyOrdbok's is, piece by piece. In place now:
 - **Rate limits** (`worker/lib/guard.js`): 120 requests a minute from one
   address for reading and counting, 30 for writing; on beta and live.
 
-Next: linking the apps to an account.
+- **The apps** (`docs/apps.md`): they ask zotune.com through the shell, and
+  are linked to an account by a code approved on the website.
+
+Next: releasing the apps to the stores.
 
 Planned pieces and what serves them:
 
