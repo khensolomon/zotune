@@ -109,7 +109,7 @@ export default {
             themeChooser(),
 
             h('h2', { id: 'counts' }, 'Usage counts'),
-            bridge ? h('p', { class: 'meta-line' }, 'The app counts nothing and sends nothing.') : countsSwitch(),
+            countsSwitch(),
 
             h('h2', { id: 'words' }, 'Your words'),
             h('h3', null, 'Bookmarks'),
@@ -131,7 +131,7 @@ export default {
             h('h3', null, 'Waiting to be sent'),
             outbox.length
               ? [
-                  h('p', { class: 'meta-line' }, bridge ? 'Sending from the app comes with linking it to an account.' : signedIn ? 'These go as soon as the site answers.' : 'Sign in above to send these.'),
+                  h('p', { class: 'meta-line' }, signedIn ? 'These go as soon as the site answers.' : 'Sign in above to send these.'),
                   h(
                     'ul',
                     { class: 'list' },

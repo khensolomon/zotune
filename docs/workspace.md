@@ -66,6 +66,13 @@ pauses every write except the setting that ends it and the counting, which
 is not the database's. Beta and live share one database, so a setting holds
 on both.
 
+## Misspellings
+
+In Searches, a word never found can be given its right spelling (a headword;
+the Worker checks it against the table `headwords`). The word becomes a
+misspelling, and a reader who looks it up is shown "This is written …"
+above the app's own guesses (`GET /api/searches/meant`).
+
 ## What members give
 
 Likes, answers on meanings and suggestions are applied on the device first
@@ -113,6 +120,5 @@ Each route file's head lists its requests in full.
 
 ## Not built yet
 
-- Linking the apps to an account, so they send and count too.
 - Like counts and others' answers shown on an entry; a member's likes brought to a new device.
 - Sponsors.

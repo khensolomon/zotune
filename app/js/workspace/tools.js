@@ -72,6 +72,20 @@ function pruneTool() {
   );
 }
 
+/** Whether search engines read the same dictionary the app does (docs/search-engines.md). */
+function headwordsTool() {
+  const out = h('p', { class: 'ws-result', role: 'status' }, 'Asking…');
+  Promise.all([get('/api/workspace/headwords'), fetch('/data/source.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`/data/source.json answered ${r.status}`))))]).then(
+    ([{ release }, source]) => {
+      if (!release) out.replaceChildren(h('span', { class: 'ws-pill is-bad' }, 'Not loaded'), ' No word has a page of its own for search engines yet. Run the Database workflow with task “headwords”, apply ticked.');
+      else if (release.ref !== source.ref) out.replaceChildren(h('span', { class: 'ws-pill is-bad' }, 'Out of date'), ` Search engines read ${num(release.words)} headwords of release ${release.ref.slice(0, 12)}, loaded ${ago(release.loaded_at)}; the app now reads ${source.ref.slice(0, 12)}. Run the Database workflow with task “headwords”, apply ticked.`);
+      else out.replaceChildren(h('span', { class: 'ws-pill is-on' }, 'Up to date'), ` ${num(release.words)} headwords of release ${release.ref.slice(0, 12)}, loaded ${ago(release.loaded_at)}.`);
+    },
+    (err) => out.replaceChildren(h('span', { class: 'ws-fault' }, err.message))
+  );
+  return tool('Headwords for search engines', 'Each word’s page carries its title and a line of its meanings for search engines and link previews. They come from a copy of the headwords, loaded again after every data release.', out, h('div', { class: 'ws-buttons' }, h('a', { class: 'ws-secondary', href: '/sitemap.xml', target: '_blank', rel: 'noopener' }, 'The sitemap')));
+}
+
 function runs() {
   return loader(async () => {
     const res = await fetch(`https://api.github.com/repos/${REPO}/actions/runs?per_page=12`, { headers: { accept: 'application/vnd.github+json' } });
@@ -108,7 +122,7 @@ export async function toolsPane() {
     [
     hero('Tools', 'Tools', 'The jobs that are run by hand.', `v${site.version.replace('+', '.')} on ${site.env}`),
     block('On this site', rollupTool(), exportTool(), pruneTool()),
-    block('On GitHub', tool(
+    block('On GitHub', headwordsTool(), tool(
       'Database',
       'Migrations are never applied by a deploy, since beta and live share one database. The Database workflow lists the ones not yet applied, and applies them when “apply” is ticked; its task “grant” makes the first owner.',
       h('div', { class: 'ws-buttons' }, h('a', { class: 'ws-secondary', href: `${ACTIONS}/workflows/database.yml`, target: '_blank', rel: 'noopener' }, 'Open the Database workflow'), h('a', { class: 'ws-secondary', href: `${ACTIONS}/workflows/deploy.yml`, target: '_blank', rel: 'noopener' }, 'Deploys'), h('a', { class: 'ws-secondary', href: `${ACTIONS}/workflows/apps.yml`, target: '_blank', rel: 'noopener' }, 'Apps'))

@@ -63,7 +63,7 @@ export async function messages(request, env, parts) {
   if (body.length < 3 || body.length > 4000) throw new AppError('bad_request', 'A message is 3 to 4000 letters');
   const reply = typeof data.reply_to === 'string' && data.reply_to.trim() ? data.reply_to.trim() : null;
   if (reply !== null && !EMAIL.test(reply)) throw new AppError('bad_request', 'reply_to is an email address');
-  const page = typeof data.page === 'string' && data.page.startsWith('/') ? data.page.slice(0, 300) : null;
+  const page = typeof data.page === 'string' && /^\/(?!\/)/.test(data.page) ? data.page.slice(0, 300) : null;
   // The field people never see: answered as sent, and not kept.
   if (typeof data.website === 'string' && data.website) return json({ ok: true });
   if (member) {

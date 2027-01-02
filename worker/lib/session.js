@@ -15,6 +15,8 @@
 
 export const SESSION_COOKIE = '__Host-zo_session';
 export const SESSION_DAYS = 30;
+/** A linked app stays signed in a year, or until removed on the account card. */
+export const DEVICE_SESSION_DAYS = 365;
 
 /**
  * @typedef {object} Member
@@ -97,6 +99,21 @@ export async function currentMember(request, env) {
 export function sessionToken(request) {
   const bearer = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(request.headers.get('authorization') ?? '');
   return bearer ? bearer[1] : readCookie(request, SESSION_COOKIE);
+}
+
+/**
+ * Starts a linked app's session; returns its token, which the app keeps.
+ * @param {{ APP: D1Database }} env
+ * @param {number} userId
+ * @param {'ios' | 'android' | 'desktop'} device
+ */
+export async function startDeviceSession(env, userId, device) {
+  const token = randomToken();
+  await env.APP.batch([
+    env.APP.prepare('INSERT INTO sessions (id_hash, user_id, expires_at, device) VALUES (?1, ?2, unixepoch() + ?3, ?4)').bind(await sha256hex(token), userId, DEVICE_SESSION_DAYS * 86400, device),
+    env.APP.prepare('UPDATE users SET seen_at = unixepoch() WHERE id = ?1').bind(userId)
+  ]);
+  return token;
 }
 
 /**

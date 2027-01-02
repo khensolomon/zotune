@@ -68,6 +68,22 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.02.19 — 2027-01-02
+
+- A workflow that builds the apps for people: a test APK, the Play bundle, TestFlight, the desktop installers
+
+### v27.01.02.18 — 2027-01-02
+
+- The apps talk to zotune.com and are linked to an account by a code approved on the website
+
+### v27.01.01.17 — 2027-01-01
+
+- A careful run: a dead link, an abusable list, unsafe paths, a tight limit and a stale row fixed; the terms, cookies and privacy pages and the release guide brought up to date; Tools says when the headwords are due
+
+### v27.01.01.16 — 2027-01-01
+
+- A misspelling can be given its right spelling, and readers are shown the way; two faults at a phone's width
+
 ### v27.01.01.15 — 2027-01-01
 
 - A page per headword for search engines, a sitemap and robots.txt; rate limits on the API

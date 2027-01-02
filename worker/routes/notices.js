@@ -50,7 +50,7 @@ function checked(data) {
   const text = typeof data.text === 'string' ? data.text.trim() : '';
   if (!text || text.length > 280) throw new AppError('bad_request', 'text is 1 to 280 letters');
   const link = data.link === undefined || data.link === null || data.link === '' ? null : data.link;
-  if (link !== null && (typeof link !== 'string' || link.length > 300 || !(link.startsWith('/') || link.startsWith('https://')))) throw new AppError('bad_request', 'link is a path of this site or an https address');
+  if (link !== null && (typeof link !== 'string' || link.length > 300 || !(/^\/(?!\/)/.test(link) || link.startsWith('https://')))) throw new AppError('bad_request', 'link is a path of this site or an https address');
   const audience = data.audience ?? 'everyone';
   if (!AUDIENCES.includes(/** @type {string} */ (audience))) throw new AppError('bad_request', `audience is one of ${AUDIENCES.join(', ')}`);
   const time = (/** @type {unknown} */ v, /** @type {string} */ name) => {

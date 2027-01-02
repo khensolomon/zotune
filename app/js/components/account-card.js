@@ -1,14 +1,19 @@
 // The account, wherever it is shown: in the panel under the header's person
 // button (you-menu.js) and on Settings.
 //
-//   signed out   sign in with Google, GitHub or Apple (and back to `back`)
+//   signed out   sign in with Google, GitHub or Apple (and back to `back`);
+//                in the app, by a code approved on the website (app-link.js)
 //   signed in    who, the level, signing out, adding another way to sign
-//                in, deleting the account behind a typed confirmation
+//                in, the linked apps, deleting the account behind a typed
+//                confirmation. In the app: who, signing out, and the way to
+//                the website for the rest
 //
 // Built as MyOrdbok's is (its reader/more.js and workspace account pane).
 
 import { h } from '../dom.js';
 import * as account from '../account.js';
+import { get, post, siteUrl } from '../api.js';
+import { appSignIn } from './app-link.js';
 
 /** Apple's logo, for its button (Apple's guidelines ask for it beside the words). */
 const APPLE_LOGO = 'M16.37 12.58c-.03-2.68 2.19-3.97 2.29-4.03-1.25-1.82-3.19-2.07-3.88-2.1-1.65-.17-3.22.97-4.06.97-.84 0-2.13-.95-3.5-.92-1.8.03-3.46 1.05-4.39 2.66-1.87 3.25-.48 8.06 1.35 10.7.89 1.29 1.95 2.74 3.35 2.69 1.34-.05 1.85-.87 3.47-.87 1.62 0 2.08.87 3.5.84 1.45-.03 2.37-1.31 3.25-2.61 1.02-1.5 1.45-2.95 1.47-3.02-.03-.01-2.82-1.08-2.85-4.31zM13.7 4.71c.74-.9 1.24-2.14 1.1-3.38-1.07.04-2.36.71-3.12 1.61-.69.79-1.29 2.06-1.13 3.27 1.19.09 2.41-.61 3.15-1.5z';
@@ -57,7 +62,7 @@ function signIn(back) {
     h('strong', null, 'Sign in'),
     h('p', null, 'To take part under your name: answers, likes and suggestions. Reading and searching never need an account.'),
     providerLinks(back),
-    h('p', { class: 'you-quiet you-fine' }, 'The same verified email through any of them is the same account. ', h('a', { href: '/privacy#accounts' }, 'Privacy'), ' · ', h('a', { href: '/terms' }, 'Terms'))
+    h('p', { class: 'you-quiet you-fine' }, 'The same verified email through any of them is the same account. ', h('a', { href: '/privacy#accounts-and-signing-in' }, 'Privacy'), ' · ', h('a', { href: '/terms' }, 'Terms'))
   );
 }
 
@@ -139,10 +144,45 @@ function signedIn(me, back) {
       signOutButton()
     ),
     h('p', { class: 'you-quiet' }, `Signs in with ${me.providers.map((p) => account.PROVIDER_NAMES[p] ?? p).join(', ')}.`),
-    h('a', { class: 'you-workspace', href: '/workspace' }, 'Open the workspace'),
-    also(me, back),
-    deletion(me)
+    ...(account.inApp()
+      ? [h('a', { class: 'you-workspace', href: siteUrl('/workspace'), target: '_blank', rel: 'noopener' }, 'Open the workspace on zotune.com'), h('p', { class: 'you-quiet' }, 'Other ways to sign in, the linked apps and deleting the account are on zotune.com, under Settings.')]
+      : [h('a', { class: 'you-workspace', href: '/workspace' }, 'Open the workspace'), also(me, back), devices(), deletion(me)])
   );
+}
+
+const DEVICE_NAMES = { android: 'An Android phone or tablet', ios: 'An iPhone or iPad', desktop: 'A computer' };
+
+/** The apps linked to the account, each to be signed out from here. Nothing is shown with none. */
+function devices() {
+  const box = h('div', { class: 'you-devices', hidden: true });
+  const draw = async () => {
+    const { devices: list } = await get('/api/devices');
+    box.hidden = list.length === 0;
+    box.replaceChildren(
+      h('strong', null, 'Linked apps'),
+      h(
+        'ul',
+        null,
+        list.map((d) => {
+          const remove = h('button', { type: 'button', class: 'link-btn' }, 'Sign it out');
+          const line = h('li', null, h('span', null, DEVICE_NAMES[d.device] ?? d.device, h('small', null, ` linked ${new Date(d.created_at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`)), remove);
+          remove.addEventListener('click', async () => {
+            remove.disabled = true;
+            try {
+              await post(`/api/devices/${d.id}/remove`);
+              await draw();
+            } catch (err) {
+              remove.disabled = false;
+              line.append(h('small', { class: 'is-error', role: 'alert' }, ` ${message(err)}`));
+            }
+          });
+          return line;
+        })
+      )
+    );
+  };
+  draw().catch((err) => console.warn('zotune: the linked apps were not read:', message(err)));
+  return box;
 }
 
 /**
@@ -151,15 +191,12 @@ function signedIn(me, back) {
  */
 export function accountCard({ back, error = null }) {
   const box = h('div', { class: 'you-account' });
-  if (!account.available()) {
-    box.append(h('div', { class: 'you-head' }, h('strong', null, 'Account'), h('p', null, 'Signing in from the app is not ready yet. Everything here is kept on this device.')));
-    return box;
-  }
   const alert = error ? h('p', { class: 'you-alert', role: 'alert' }, error) : null;
   box.append(h('p', { class: 'you-quiet' }, 'Loading…'));
-  account.member().then(
-    (me) => box.replaceChildren(...[alert, me ? signedIn(me, back) : signIn(back)].filter(Boolean)),
+  const draw = () => account.member().then(
+    (me) => box.replaceChildren(...[alert, me ? signedIn(me, back) : account.inApp() ? appSignIn(draw) : signIn(back)].filter(Boolean)),
     (err) => box.replaceChildren(...[alert, h('div', { class: 'you-head' }, h('strong', null, 'Account'), h('p', { role: 'alert' }, `The account could not be read: ${message(err)}`))].filter(Boolean))
   );
+  draw();
   return box;
 }

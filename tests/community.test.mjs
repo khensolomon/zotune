@@ -152,6 +152,9 @@ test('messages: the form, the Inbox, the answer the member reads', async () => {
   assert.equal((await s.post(null, 'messages', { kind: 'hello', body: 'Hi there' })).status, 400);
   assert.equal((await s.post(null, 'messages', { kind: 'question', body: 'Hi there', reply_to: 'nobody' })).status, 400);
   assert.deepEqual(await (await s.post(null, 'messages', { kind: 'question', body: 'Is there an app?', reply_to: 'a@example.com', page: '/about' })).json(), { ok: true, answered: 'mail' });
+  await s.post(null, 'messages', { kind: 'other', body: 'A link elsewhere', page: '//evil.example/x' });
+  assert.equal(s.raw.prepare("SELECT page FROM messages WHERE body = 'A link elsewhere'").get().page, null, 'a page is a path of this site');
+  s.raw.prepare("DELETE FROM messages WHERE body = 'A link elsewhere'").run();
   assert.deepEqual(await (await s.post(null, 'messages', { kind: 'other', body: 'Buy now', website: 'http://spam' })).json(), { ok: true });
   assert.deepEqual(await (await s.post('Mya', 'messages', { kind: 'idea', body: 'Add audio' })).json(), { ok: true, answered: 'inbox' });
   assert.equal(s.count('messages'), 2, 'the trap kept nothing');
@@ -180,6 +183,7 @@ test('notices show in their window, to those they are for', async () => {
   assert.equal((await s.post('Edith', 'workspace/notices', body)).status, 403);
   assert.equal((await s.post('Adam', 'workspace/notices', { ...body, ends_at: now })).status, 400);
   assert.equal((await s.post('Adam', 'workspace/notices', { ...body, link: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await s.post('Adam', 'workspace/notices', { ...body, link: '//evil.example' })).status, 400);
   const made = await (await s.post('Adam', 'workspace/notices', body)).json();
   await s.post('Adam', 'workspace/notices', { kind: 'info', text: 'For editors', audience: 'editor', starts_at: now - 10, ends_at: now + 100 });
   await s.post('Adam', 'workspace/notices', { kind: 'info', text: 'Over', starts_at: now - 100, ends_at: now - 10 });
@@ -219,10 +223,30 @@ test('a deleted account takes what the member gave; reviewed suggestions stay as
 
 test('the home page gets the words found most this week, never one reader\'s single lookup', async () => {
   const s = await site();
+  s.raw.prepare("INSERT INTO headwords (key, word, summary) VALUES ('itna', 'itna', '(noun): love'), ('lungdam', 'lungdam', '(verb): thank'), ('kiitna', 'ki-itna', '(noun): mutual love')").run();
   for (let i = 0; i < 3; i++) await s.post(null, 'searches', { term: 'itna', found: true });
+  for (let i = 0; i < 3; i++) await s.post(null, 'searches', { term: 'ki-itna', found: true });
+  // A page may claim anything was found: only the dictionary's own words are shown to everyone.
+  for (let i = 0; i < 9; i++) await s.post(null, 'searches', { term: 'buy pills', found: true });
   await s.post(null, 'searches', { term: 'lungdam', found: true });
   for (let i = 0; i < 5; i++) await s.post(null, 'searches', { term: 'zzyx', found: false });
   const res = await s.get(null, 'searches/popular');
   assert.equal(res.headers.get('cache-control'), 'public, max-age=600');
-  assert.deepEqual((await res.json()).words, [{ term: 'itna' }]);
+  assert.deepEqual((await res.json()).words, [{ term: 'itna' }, { term: 'ki-itna' }]);
+});
+
+test('a misspelling is given its right spelling, which must be a headword; readers are then shown the way', async () => {
+  const s = await site();
+  s.raw.prepare("INSERT INTO headwords (key, word, summary) VALUES ('itna', 'itna', '(noun): love')").run();
+  await s.post(null, 'searches', { term: 'ittna', found: false });
+  assert.deepEqual(await (await s.get(null, 'searches/meant?term=ittna')).json(), { means: null });
+  assert.match(await failure(await s.post('Edith', 'workspace/searches/mark', { terms: ['ittna'], means: 'zzz' })), /not a headword/);
+  assert.equal((await s.post('Edith', 'workspace/searches/mark', { terms: ['ittna', 'itna'], means: 'itna' })).status, 400);
+  assert.equal((await s.post('Edith', 'workspace/searches/mark', { terms: ['ittna'], means: 'Itna' })).status, 200);
+  const row = (await (await s.get('Edith', 'workspace/searches?label=misspelling')).json()).words[0];
+  assert.deepEqual([row.term, row.label, row.means], ['ittna', 'misspelling', 'itna']);
+  assert.deepEqual(await (await s.get(null, 'searches/meant?term=ittna')).json(), { means: 'itna' });
+  // Another label takes the spelling away with it.
+  await s.post('Edith', 'workspace/searches/mark', { terms: ['ittna'], label: 'noise' });
+  assert.deepEqual(await (await s.get(null, 'searches/meant?term=ittna')).json(), { means: null });
 });

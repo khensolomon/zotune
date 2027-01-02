@@ -19,6 +19,7 @@
  *   …    /api/comments…       comments on an entry (routes/comments.js)
  *   …    /api/messages…       the contact form and a member's own messages (routes/messages.js)
  *   GET  /api/notices         the notices in effect (routes/notices.js)
+ *   …    /api/link…, /api/devices…   linking the app to an account (routes/link.js)
  *   POST /api/ping, /api/pulse; GET /api/counts[/live]; POST /api/counts/rollup
  *                             the site's count of its own use (routes/counting.js)
  *   …    /api/auth/…          signing in and out (routes/auth.js)
@@ -35,9 +36,10 @@ import { comments } from './routes/comments.js';
 import { contribute } from './routes/contribute.js';
 import { messages } from './routes/messages.js';
 import { notices } from './routes/notices.js';
-import { popular, searched } from './routes/searches.js';
+import { meant, popular, searched } from './routes/searches.js';
 import { workspace } from './routes/workspace.js';
-import { guard } from './lib/guard.js';
+import { appOf, guard } from './lib/guard.js';
+import { devices, link } from './routes/link.js';
 import { definitionPage, robots, sitemap } from './routes/page.js';
 
 /**
@@ -89,7 +91,8 @@ async function api(request, env, url) {
   if (parts[0] === 'auth') return auth(request, env, parts);
   if (request.method === 'POST') {
     // Writes come only from this site's own pages (sign-out checks the same itself).
-    if (request.headers.get('origin') !== url.origin) throw new AppError('forbidden', 'Access denied.');
+    // A write comes from this site's own pages, or from the app (lib/guard.js, appOf).
+    if (request.headers.get('origin') !== url.origin && !appOf(request)) throw new AppError('forbidden', 'Access denied.');
     // Read-only (setting site.readonly): every write waits, but changing that setting.
     // The counts are not the database's: a ping or pulse goes to Analytics Engine.
     if (parts.length === 1 && parts[0] === 'ping') return ping(request, env, VERSION);
@@ -102,6 +105,8 @@ async function api(request, env, url) {
     if (parts[0] === 'counts' && parts[1] === 'rollup' && parts.length === 2) return rollupNow(request, env);
     if (parts[0] === 'searches' && parts.length === 1) return searched(request, env);
     if (parts[0] === 'contribute' && parts.length === 1) return contribute(request, env);
+    if (parts[0] === 'link') return link(request, env, parts);
+    if (parts[0] === 'devices') return devices(request, env, parts);
     if (parts[0] === 'comments') return comments(request, env, parts.slice(1));
     if (parts[0] === 'messages') return messages(request, env, parts.slice(1));
   }
@@ -116,7 +121,10 @@ async function api(request, env, url) {
     if (parts[0] === 'me') return me(request, env);
   }
   if (parts[0] === 'counts' && parts[1] === 'live' && parts.length === 2) return live(request, env);
+  if (parts[0] === 'link') return link(request, env, parts);
+  if (parts[0] === 'devices') return devices(request, env, parts);
   if (parts[0] === 'searches' && parts[1] === 'popular' && parts.length === 2) return popular(env);
+  if (parts[0] === 'searches' && parts[1] === 'meant' && parts.length === 2) return meant(request, env);
   if (parts[0] === 'workspace') return workspace(request, env, parts);
   throw new AppError('not_found', `No API route for ${url.pathname}`);
 }

@@ -83,7 +83,7 @@ simple = { limit = 120, period = 60 }
 [[env.beta.ratelimits]]
 name = "RATE_WRITE"
 namespace_id = "2102"
-simple = { limit = 30, period = 60 }
+simple = { limit = 60, period = 60 }
 
 [[env.beta.analytics_engine_datasets]]
 binding = "USAGE"
@@ -125,7 +125,7 @@ simple = { limit = 120, period = 60 }
 [[env.live.ratelimits]]
 name = "RATE_WRITE"
 namespace_id = "2202"
-simple = { limit = 30, period = 60 }
+simple = { limit = 60, period = 60 }
 
 [[env.live.analytics_engine_datasets]]
 binding = "USAGE"

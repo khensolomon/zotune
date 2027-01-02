@@ -6,7 +6,7 @@
 import { h } from '../dom.js';
 import { get, post } from '../api.js';
 import { num } from './format.js';
-import { box, listPanes, pair, segments } from './frame.js';
+import { box, listPanes, segments } from './frame.js';
 import { act, definitionHref } from './ui.js';
 
 const LABELS = [
@@ -53,8 +53,10 @@ export async function searchesPanes(root) {
       const data = await get('/api/workspace/searches', { ...ask, offset });
       return { items: data.words, more: data.more, note: `${num(data.total.words)} words` };
     },
-    row: (w) => ({ word: w.term, time: num(w.hits), sub: `${w.found ? 'found' : 'not found'} · ${num(w.days)} ${w.days === 1 ? 'day' : 'days'} · last ${w.last}${w.label ? ` · ${LABEL_NAMES[w.label].toLowerCase()}` : ''}` }),
+    row: (w) => ({ word: w.term, time: num(w.hits), sub: `${w.found ? 'found' : 'not found'} · ${num(w.days)} ${w.days === 1 ? 'day' : 'days'} · last ${w.last}${w.label ? ` · ${LABEL_NAMES[w.label].toLowerCase()}` : ''}${w.means ? ` → ${w.means}` : ''}` }),
     show: (w, api) => {
+      const means = h('input', { type: 'text', maxlength: 120, lang: 'ctd', autocapitalize: 'off', spellcheck: 'false' });
+      means.value = w.means ?? '';
       const note = h('textarea', { rows: 3, maxlength: 500 });
       note.value = w.note ?? '';
       const mark = (data) => async () => {
@@ -75,6 +77,7 @@ export async function searchesPanes(root) {
           ? [box('Found', h('p', { class: 'ws-quiet' }, 'The dictionary has this word; nothing to sort.'))]
           : [
               box('What is it?', h('div', { class: 'ws-states' }, LABELS.map(([v, text]) => act(text, mark({ label: w.label === v ? null : v }), 'ws-state')).map((b, i) => (b.setAttribute('aria-pressed', String(w.label === LABELS[i][0])), b))), h('p', { class: 'ws-quiet' }, 'To add stays in the list; a misspelling or noise leaves it.')),
+              box('The right spelling', h('label', { class: 'ws-field' }, 'If it is a misspelling: the headword meant', means), h('div', { class: 'ws-buttons' }, act('Keep', () => mark({ means: means.value.trim() || null })())), h('p', { class: 'ws-quiet' }, 'Readers who look this up are then shown the way to that word.')),
               box('Note', h('label', { class: 'ws-field' }, 'For the other editors', note), h('div', { class: 'ws-buttons' }, act('Keep the note', () => mark({ note: note.value.trim() || null })())))
             ]
       };

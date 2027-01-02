@@ -35,6 +35,7 @@
  *              country or language counted again)
  */
 import { AppError } from '../../shared/errors.js';
+import { appOf } from '../lib/guard.js';
 import { atLeast, seesStatistics } from '../../shared/roles.js';
 import { dataset, query, writer } from '../lib/analytics-engine.js';
 import { json } from '../lib/http.js';
@@ -47,7 +48,6 @@ const LANG = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 const SITTING = /^[a-z0-9]{8,32}$/i;
 const VIEW = /^[a-z0-9][a-z0-9:._-]{0,39}$/i;
 const COUNTRY = /^[A-Z]{2}$/;
-const APP = /^(android|ios|desktop)\/\d\d\.\d\d\.\d\d[+.]\d+$/;
 /** More than this in a day from one device is not reading; it is capped. */
 const LOOKUPS_MAX = 5000;
 const TIMES_MAX = 10000;
@@ -74,8 +74,7 @@ const usageSettings = (env) => getSettings(env, /** @type {const} */ (['usage.co
  */
 function origin(request, set, siteVersion) {
   // The apps name themselves (platform/version); a page of the site is the web.
-  const named = request.headers.get('x-zotune-app') ?? '';
-  const app = APP.test(named) ? named : null;
+  const app = appOf(request);
   const country = (request.headers.get('cf-ipcountry') ?? '').toUpperCase();
   const cf = /** @type {{ city?: unknown } | undefined} */ (/** @type {any} */ (request).cf);
   const city = set['usage.city'] === 'on' && typeof cf?.city === 'string' ? cf.city.replace(/[,:\t\n]/g, ' ').trim().slice(0, 30) : '';

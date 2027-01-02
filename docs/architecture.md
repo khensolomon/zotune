@@ -264,7 +264,10 @@ Built as MyOrdbok's is, piece by piece. In place now:
 - **Rate limits** (`worker/lib/guard.js`): 120 requests a minute from one
   address for reading and counting, 30 for writing; on beta and live.
 
-Next: linking the apps to an account.
+- **The apps** (`docs/apps.md`): they ask zotune.com through the shell, and
+  are linked to an account by a code approved on the website.
+
+Next: releasing the apps to the stores.
 
 Planned pieces and what serves them:
 
@@ -272,11 +275,13 @@ Planned pieces and what serves them:
 | --- | --- |
 | Relational data: users, votes, proposals, review state | D1 (`zotune`) |
 | Mirror of the dictionary tables per version, email attachments, exports | R2 |
-| Rate limits | Workers rate limiting bindings |
+| Rate limits (in place: `worker/lib/guard.js`) | Workers rate limiting bindings |
 | Contributions by email | Email Routing → Email Worker |
 
 The public dictionary stays static: a reader never needs the API. The API is
-only for writing (votes, likes, proposals), for sign-in and for the workspace.
+for writing (votes, likes, suggestions, comments, messages), for sign-in,
+for the workspace, and for what the site knows as a whole (the words
+searched most, notices, a misspelling's right word).
 
 ## Contributions
 
