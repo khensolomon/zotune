@@ -32,6 +32,8 @@ export default {
     const query = new URLSearchParams(location.search);
     const given = letters(query.get('code') ?? '');
     const shown = given.length === 8 ? dashed(given) : '';
+    // Opened in the iOS app's sign-in sheet: an answer ends the sheet on zotune://linked.
+    const sheet = query.get('sheet') === '1';
     const card = h('div', { class: 'link-card' });
     mount(root, h('div', { class: 'page' }, h('section', { class: 'doc link' }, h('h1', null, 'Link the app'), card)));
 
@@ -46,7 +48,7 @@ export default {
         h('h2', null, 'Link the app'),
         h('p', { class: 'link-lead' }, 'Sign in to link the Zotune app on your phone, tablet or computer to your account.'),
         shown ? h('p', { class: 'link-code-still' }, h('span', null, 'The code the app shows'), h('b', null, shown)) : null,
-        accountCard({ back: `/link${shown ? `?code=${shown}` : ''}`, error: account.signInError(query.get('error'), query.get('missing')) })
+        accountCard({ back: `/link${shown ? `?code=${shown}${sheet ? '&sheet=1' : ''}` : ''}`, error: account.signInError(query.get('error'), query.get('missing')) })
       );
       return;
     }
@@ -95,6 +97,10 @@ export default {
       approve.disabled = deny.disabled = field.disabled = true;
       try {
         await post(`/api/link/code/${ready}`, { approve: yes });
+        if (sheet) {
+          location.assign(`zotune://linked?approved=${yes ? 1 : 0}`);
+          return;
+        }
         card.replaceChildren(
           h('div', { class: yes ? 'link-mark is-done' : 'link-mark', 'aria-hidden': 'true' }, icon(yes ? CHECK : CROSS)),
           h('h2', null, yes ? 'Linked' : 'Cancelled'),

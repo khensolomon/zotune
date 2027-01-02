@@ -68,6 +68,10 @@ A new version is made with `node scripts/version.mjs --note "…" --apply`; with
 
 ## Versions
 
+### v27.01.02.20 — 2027-01-02
+
+- As MyOrdbok: on iOS the website's sign-in opens in Apple's sheet over the app; the Play bundle can be put on a track from the workflow
+
 ### v27.01.02.19 — 2027-01-02
 
 - A workflow that builds the apps for people: a test APK, the Play bundle, TestFlight, the desktop installers

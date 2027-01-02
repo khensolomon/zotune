@@ -27,6 +27,9 @@ tauri-plugin-opener = "2.7"
 # The API of zotune.com, asked from the page through the shell (app/js/api.js):
 # a page of the app is not of the site's origin, and sends no cookie.
 tauri-plugin-http = "2"
+# On iOS, the website's sign-in in Apple's sheet over the app
+# (app/js/components/app-link.js); on other systems its commands answer an error.
+tauri-plugin-web-sheet = { path = "plugins/tauri-plugin-web-sheet" }
 # zotune:// links the system opens the app with (src/links.rs).
 tauri-plugin-deep-link = "2.4"
 # tauri::generate_context! refers to it.

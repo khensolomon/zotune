@@ -138,7 +138,7 @@ builds them for people; choose branch `master` for anything sent to a store.
 | Build | Gives | Needs |
 |---|---|---|
 | `android-apk` | An APK to install on a phone for testing (artifact). Signed with a key made for that run: it cannot update an install from Play | Nothing |
-| `android-play` | The signed bundle `zotune-play-….aab` (artifact), to upload in the Play Console | Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` |
+| `android-play` | The signed bundle `zotune-play-….aab` (artifact); with **upload** ticked, put on the Play track chosen (`scripts/play-upload.mjs`) | Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; for the upload, `GOOGLE_PLAY_ACCOUNT` (a Google service account's JSON key, given “Release apps to testing tracks” for the app in the Play Console, Users and permissions) |
 | `ios-testflight` | The iOS app, built and signed; with **upload** ticked, sent to App Store Connect, where it reaches TestFlight | Secrets `APPLE_API_ISSUER`, `APPLE_API_KEY` (the key's id), `APPLE_API_KEY_P8` (the `.p8` file's text); the app record `com.zotune.app` in App Store Connect |
 | `desktop` | The Linux, macOS and Windows installers (artifacts), unsigned: macOS and Windows warn on first open | Nothing |
 
@@ -155,6 +155,8 @@ A missing or wrong secret stops the run at its first step, naming it.
 - The apps ask zotune.com only (`docs/apps.md`): what they need must be live
   before they are released.
 
-Not yet: uploading to Play from the workflow (Play's API takes a bundle only
-after the first was uploaded by hand), signed desktop installers, and the
-desktop apps updating themselves.
+- Play's API takes a bundle only after the app's first was uploaded in the
+  Play Console by hand; a new service account can take a day to be known.
+
+Not yet: signed desktop installers, and the desktop apps updating
+themselves.

@@ -1,13 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "app",
-  "description": "What the page may ask of the shell on every system: the core defaults (events, and reading the window's state), the zotune:// links the app was opened with (src/links.rs), and requests to the API of zotune.com, nowhere else (app/js/api.js). The opener is used from Rust only, after the shell's own checks.",
+  "description": "What the page may ask of the shell on every system: the core defaults (events, and reading the window's state), the zotune:// links the app was opened with (src/links.rs), and requests to the API of zotune.com, nowhere else (app/js/api.js), and, on iOS, the website's sign-in in Apple's sheet over the app (plugins/tauri-plugin-web-sheet). The opener is used from Rust only, after the shell's own checks.",
   "windows": [
     "main"
   ],
   "permissions": [
     "core:default",
     "allow-take-links",
+    "web-sheet:default",
     {
       "identifier": "http:default",
       "allow": [

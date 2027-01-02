@@ -132,6 +132,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_web_sheet::init())
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
             links::manage(app.handle());

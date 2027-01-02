@@ -1,7 +1,9 @@
 // Signing in from the app, as MyOrdbok's: the app signs in nowhere itself.
 // It asks the site for a code (POST /api/link/start), shows it, and opens
-// zotune.com/link in the system browser, where the member signs in and
-// approves this device. The app asks after its code every few seconds
+// zotune.com/link, where the member signs in and approves this device: in
+// the system browser, or on iOS in Apple's sign-in sheet over the app, as
+// the App Store asks (src-tauri/plugins/tauri-plugin-web-sheet; the website
+// ends the sheet on zotune://linked). The app asks after its code every few seconds
 // (POST /api/link/poll) and, once approved, is given a session of its own,
 // kept on the device (api.js, setAppToken).
 //
@@ -13,6 +15,15 @@ import { post, setAppToken } from '../api.js';
 import * as account from '../account.js';
 
 const message = (err) => (err instanceof Error ? err.message : String(err));
+
+const invoke = () => globalThis.window?.__TAURI__?.core?.invoke;
+/** Whether the website opens in a sheet over the app: iOS. */
+export const inSheet = () => globalThis.window?.zotune?.platform === 'ios' && Boolean(invoke());
+
+/** Closes the sign-in sheet, should one be open. */
+function closeSheet() {
+  if (inSheet()) invoke()('plugin:web-sheet|close').catch((err) => console.error('The sign-in sheet could not be closed:', err));
+}
 
 /** The sign-in part of the account card in the app. `done()` once the app is signed in. */
 export function appSignIn(done) {
@@ -44,8 +55,34 @@ export function appSignIn(done) {
     const ends = Date.now() + ask.expires_in * 1000;
     // An address of the website: the shell opens it in the system browser (src-tauri/src/policy.rs).
     const open = h('a', { class: 'you-provider app-link-open', href: ask.url, target: '_blank', rel: 'noopener' }, 'Open zotune.com');
+    const sheet = inSheet();
+    // The sheet opens at once and again on a tap; when it cannot, the browser does.
+    const show = () => {
+      status.textContent = 'Waiting for the website…';
+      invoke()('plugin:web-sheet|open', { url: `${ask.url}&sheet=1`, callbackScheme: 'zotune' }).then(
+        (closed) => {
+          if (!stopped && closed?.closed !== 'callback') status.textContent = 'Sign-in was closed. Continue to try again.';
+        },
+        (err) => {
+          console.error('The sign-in sheet did not open; the browser instead:', err);
+          open.removeEventListener('click', tapped);
+          open.click();
+        }
+      );
+    };
+    const tapped = (event) => {
+      event.preventDefault();
+      show();
+    };
+    if (sheet) {
+      open.textContent = 'Continue';
+      open.addEventListener('click', tapped);
+    }
     const cancel = h('button', { type: 'button', class: 'link-btn' }, 'Cancel');
-    cancel.addEventListener('click', () => idle());
+    cancel.addEventListener('click', () => {
+      closeSheet();
+      idle();
+    });
     const status = h('p', { class: 'you-quiet', role: 'status' }, 'Waiting for the website…');
     box.replaceChildren(
       h('strong', null, 'Your code'),
@@ -78,14 +115,19 @@ export function appSignIn(done) {
           return;
         }
         stopped = true;
+        closeSheet();
         await account.member({ fresh: true });
         done();
         return;
       }
+      closeSheet();
       idle(answer.status === 'denied' ? 'The website did not approve this device.' : 'The code ran out. Start again.');
       return;
     }
-    if (!stopped && box.isConnected) idle('The code ran out. Start again.');
+    if (!stopped && box.isConnected) {
+      closeSheet();
+      idle('The code ran out. Start again.');
+    }
   }
 
   idle();

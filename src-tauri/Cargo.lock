@@ -3699,6 +3699,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-web-sheet"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
 name = "tauri-plugin-window-state"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5106,6 +5116,7 @@ dependencies = [
  "tauri-plugin-http",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
+ "tauri-plugin-web-sheet",
  "tauri-plugin-window-state",
  "url",
 ]
