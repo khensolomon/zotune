@@ -4,10 +4,11 @@
  *   GET  /api/workspace/members?q=&role=&status=   the list, newest first; q matches name or email.
  *        Also &provider=google|github|apple|apple-only (signs in with Apple alone), &joined=7|30|90 (days),
  *        &seen=1|3|7|30 (in the last that many days) or quiet (not for 90 days, or never), &insights=1,
- *        &order=joined|seen|name|devices, &offset=; 100 a page.
+ *        &gave=yes|no (has sent a suggestion), &order=joined|seen|name|gave|devices, &offset=; 100 a page.
  *        devices: the member's sign-ins still open.
  *        &format=csv: every matching member as CSV
- *   GET  /api/workspace/members/{id}               one member: sign-ins and the history of their level
+ *   GET  /api/workspace/members/{id}               one member: sign-ins, what they gave (suggestions by
+ *                                                  status, likes and answers) and the history of their level
  *   POST /api/workspace/members/{id}               { role?, status?, insights? }; insights:
  *                                                  shown the site's statistics (shared/roles.js)
  *
@@ -29,7 +30,7 @@ const NO_STORE = { headers: { 'cache-control': 'no-store' } };
 const PAGE = 100;
 /** Most rows one CSV holds. */
 const CSV_MAX = 10000;
-const ORDERS = { joined: 'u.id DESC', seen: 'u.seen_at DESC NULLS LAST, u.id DESC', name: 'lower(u.name), u.id', devices: 'devices DESC, u.id DESC' };
+const ORDERS = { joined: 'u.id DESC', seen: 'u.seen_at DESC NULLS LAST, u.id DESC', name: 'lower(u.name), u.id', gave: 'gave DESC, u.id DESC', devices: 'devices DESC, u.id DESC' };
 
 /** A CSV cell: quoted when it must be, and never read as a formula by a spreadsheet. */
 export function csvCell(text) {
@@ -75,6 +76,7 @@ async function list(request, env, actor) {
   const joined = pick('joined', ['7', '30', '90']);
   const seen = pick('seen', ['1', '3', '7', '30', 'quiet']);
   const insights = pick('insights', ['1']);
+  const gave = pick('gave', ['yes', 'no']);
   const order = /** @type {keyof typeof ORDERS} */ (pick('order', Object.keys(ORDERS)) || 'joined');
   const offset = Number(url.searchParams.get('offset') ?? 0);
   if (!Number.isInteger(offset) || offset < 0) throw new AppError('bad_request', 'offset must be a whole number');
@@ -91,12 +93,14 @@ async function list(request, env, actor) {
     joined ? `u.created_at >= unixepoch() - ${Number(joined)} * 86400` : '',
     ['1', '3', '7', '30'].includes(seen) ? `u.seen_at >= unixepoch() - ${Number(seen)} * 86400` : seen === 'quiet' ? '(u.seen_at IS NULL OR u.seen_at < unixepoch() - 90 * 86400)' : '',
     insights ? 'u.insights = 1' : '',
+    gave ? `${gave === 'no' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM suggestions g WHERE g.user_id = u.id)` : '',
   ].filter(Boolean).join(' AND ');
   const csv = url.searchParams.get('format') === 'csv';
   const { results } = await env.APP.prepare(
     `SELECT u.id, u.name, u.email, u.avatar_url, u.role, u.status, u.insights, u.created_at, u.seen_at,
             (SELECT group_concat(provider) FROM identities i WHERE i.user_id = u.id) AS providers,
-            (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > unixepoch()) AS devices
+            (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > unixepoch()) AS devices,
+            (SELECT count(*) FROM suggestions g WHERE g.user_id = u.id) AS gave
      FROM users u
      WHERE ${where}
      ORDER BY ${ORDERS[order]} LIMIT ?5 OFFSET ?6`,
@@ -143,6 +147,7 @@ function shape(r, actor) {
     seen_at: r.seen_at === null ? null : Number(r.seen_at),
     providers: r.providers ? String(r.providers).split(',') : [],
     devices: Number(r.devices ?? 0),
+    gave: Number(r.gave ?? 0),
     self,
     may: { roles: levels, suspend: levels.length > 0 },
   };
@@ -159,7 +164,9 @@ async function one(env, actor, id) {
     .prepare(
       `SELECT u.id, u.name, u.email, u.avatar_url, u.role, u.status, u.insights, u.created_at, u.seen_at,
               (SELECT group_concat(provider) FROM identities i WHERE i.user_id = u.id) AS providers,
-              (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > unixepoch()) AS devices
+              (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > unixepoch()) AS devices,
+              (SELECT count(*) FROM suggestions g WHERE g.user_id = u.id) AS gave,
+              (SELECT count(*) FROM likes l WHERE l.user_id = u.id) + (SELECT count(*) FROM sense_votes v WHERE v.user_id = u.id) AS ratings
        FROM users u WHERE u.id = ?1 AND u.id > 0`,
     )
     .bind(id)
@@ -172,7 +179,8 @@ async function one(env, actor, id) {
     )
     .bind(id)
     .all();
-  return json({ member: { ...shape(row, actor), history: history.results.map((r) => ({ role: r.role, at: Number(r.created_at), by: r.by })) } }, NO_STORE);
+  const edits = await db.prepare('SELECT status, count(*) AS n FROM suggestions WHERE user_id = ?1 GROUP BY status').bind(id).all();
+  return json({ member: { ...shape(row, actor), sessions: Number(row.devices ?? 0), ratings: Number(row.ratings ?? 0), edits: Object.fromEntries(edits.results.map((r) => [String(r.status), Number(r.n)])), history: history.results.map((r) => ({ role: r.role, at: Number(r.created_at), by: r.by })) } }, NO_STORE);
 }
 
 /**

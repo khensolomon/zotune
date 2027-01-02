@@ -37,6 +37,7 @@ import { contribute } from './routes/contribute.js';
 import { messages } from './routes/messages.js';
 import { notices } from './routes/notices.js';
 import { meant, popular, searched } from './routes/searches.js';
+import { today } from './routes/today.js';
 import { workspace } from './routes/workspace.js';
 import { appOf, guard } from './lib/guard.js';
 import { devices, link } from './routes/link.js';
@@ -123,6 +124,7 @@ async function api(request, env, url) {
   if (parts[0] === 'counts' && parts[1] === 'live' && parts.length === 2) return live(request, env);
   if (parts[0] === 'link') return link(request, env, parts);
   if (parts[0] === 'devices') return devices(request, env, parts);
+  if (parts[0] === 'today' && parts.length === 1) return today(request, env);
   if (parts[0] === 'searches' && parts[1] === 'popular' && parts.length === 2) return popular(env);
   if (parts[0] === 'searches' && parts[1] === 'meant' && parts.length === 2) return meant(request, env);
   if (parts[0] === 'workspace') return workspace(request, env, parts);

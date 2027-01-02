@@ -32,11 +32,14 @@ tauri-plugin-http = "2"
 tauri-plugin-web-sheet = { path = "plugins/tauri-plugin-web-sheet" }
 # zotune:// links the system opens the app with (src/links.rs).
 tauri-plugin-deep-link = "2.4"
+serde = { version = "1", features = ["derive"] }
 # tauri::generate_context! refers to it.
 serde_json = "1"
 url = "2"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# The desktop app keeps itself current from the GitHub releases (src/update.rs).
+tauri-plugin-updater = "2.14"
 # deep-link: a link that starts a second copy goes to the first (src/links.rs).
 tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
 tauri-plugin-window-state = "2.5"

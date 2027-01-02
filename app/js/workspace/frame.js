@@ -5,10 +5,11 @@
 //                 A name shows beside its icon at once while folded. On a
 //                 phone the rail is a floating bar: the logo, the section's
 //                 name, and the member's face opening a menu of sections.
-//   pane()        a section of one column
-//   listPanes()   a section with a list: rows on the left; the row opened
-//                 fills the work area and the inspector. On a phone the item
-//                 opens over the list, with a way back.
+//   pane()        a section of one column, for a fault said in place
+//   segments()    one row of choices, as buttons (the Overview's period)
+//
+// A section with a list builds its own three columns, as MyOrdbok's do
+// (list-bar.js, columns.js).
 
 import { h, icon } from '../dom.js';
 import { roleName } from '../account.js';
@@ -20,7 +21,8 @@ export const GLYPHS = {
   overview: ['M4 4h7v7H4z', 'M13 4h7v4h-7z', 'M13 10h7v10h-7z', 'M4 13h7v7H4z'],
   members: ['M9 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5z', 'M3.5 19c.8-3 2.8-4.5 5.5-4.5s4.7 1.5 5.5 4.5', 'M16 6.5a2.5 2.5 0 1 1 0 5', 'M17 14.8c1.8.5 3 1.9 3.5 4.2'],
   settings: ['M5 7h9', 'M18 7h1', 'M5 12h2', 'M11 12h8', 'M5 17h9', 'M18 17h1', 'M16 5v4', 'M9 10v4', 'M16 15v4'],
-  contributions: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
+  suggestions: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
+  contributions: ['M12 7v5l3 2', 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5', 'M4 4.5v3.5h3.5'],
   ratings: ['M12 19.5s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.5c0 5.6-7.5 10-7.5 10z'],
   inbox: ['M4 6.5h16v11H4z', 'M4 7l8 6 8-6'],
   offline: ['M12 4v10', 'M8 10.5l4 4 4-4', 'M5 19h14'],
@@ -32,6 +34,8 @@ export const GLYPHS = {
   back: ['M14.5 5.5 8 12l6.5 6.5'],
   search: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M20 20l-3.5-3.5'],
   home: ['M4 11l8-7 8 7', 'M6 9.5V20h12V9.5'],
+  info: ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z', 'M12 11v5.5', 'M12 7.6v.4'],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
   person: ['M12 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z', 'M5 19.5a7 7 0 0 1 14 0']
 };
 
@@ -43,25 +47,108 @@ export function railOpen() {
   }
 }
 
-/** The section's name beside its icon while the rail is folded. */
+/** The rail's label beside an icon, shown at once on hover or focus: one for the page. */
+let tip = null;
+
+/** The section's name beside its icon while the rail is folded. It lives on the body, as the rail clips what leaves it. */
 function railTip(item, root) {
-  let tip = null;
-  const hide = () => {
-    tip?.remove();
-    tip = null;
-  };
   const show = () => {
-    if (root().dataset.rail === 'open' || matchMedia('(max-width: 760px)').matches) return;
-    hide();
+    if (root()?.dataset.rail === 'open') return;
+    if (!matchMedia('(hover: hover)').matches && !item.matches(':focus-visible')) return;
+    if (!tip?.isConnected) tip = document.body.appendChild(h('div', { class: 'ws-tip', role: 'presentation', 'aria-hidden': 'true' }));
+    tip.textContent = item.dataset.label ?? '';
     const r = item.getBoundingClientRect();
-    tip = h('div', { class: 'ws-tip', role: 'presentation' }, item.dataset.label);
-    tip.style.left = `${r.right + 10}px`;
-    tip.style.top = `${r.top + r.height / 2}px`;
-    document.body.append(tip);
+    tip.style.left = `${Math.round(r.right + 10)}px`;
+    tip.style.top = `${Math.round(r.top + r.height / 2)}px`;
+    tip.hidden = false;
+  };
+  const hide = () => {
+    if (tip) tip.hidden = true;
   };
   item.addEventListener('pointerenter', show);
   item.addEventListener('focus', show);
   for (const type of ['pointerleave', 'blur', 'click']) item.addEventListener(type, hide);
+}
+
+/**
+ * The rail on a desktop: the sections keep their height, and the ones that
+ * do not fit go under ⋯ at the end, with their number on it; the current
+ * section always stays in the rail. ⋯ opens them beside the rail, with
+ * their names and waiting counts. A taller window brings them back.
+ */
+function railMore(sections, items, countOf) {
+  const count = h('span', { class: 'ws-more-count' });
+  const button = h('button', { type: 'button', class: 'ws-rail-item ws-rail-more', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-controls': 'ws-rail-more', title: 'More sections' }, h('span', { 'aria-hidden': 'true' }, '⋯'), count);
+  const panel = h('div', { class: 'ws-rail-panel', id: 'ws-rail-more', hidden: true });
+  const node = h('div', { class: 'ws-rail-more-wrap', hidden: true }, button, panel);
+  let away = [];
+  const close = () => {
+    panel.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outside, true);
+  };
+  const outside = (e) => {
+    if (!node.contains(e.target)) close();
+  };
+  button.addEventListener('click', () => {
+    if (!panel.hidden) return close();
+    panel.replaceChildren(
+      ...away.map((i) => {
+        const n = countOf(sections[i]);
+        return h('a', { href: `/workspace?s=${sections[i].id}` }, icon(GLYPHS[sections[i].id]), h('span', null, sections[i].label), n ? h('span', { class: 'ws-badge' }, num(n)) : '');
+      })
+    );
+    const r = button.getBoundingClientRect();
+    panel.style.left = `${Math.round(r.right + 10)}px`;
+    panel.style.top = `${Math.round(Math.max(8, Math.min(r.top - 6, innerHeight - 8 - away.length * 42 - 12)))}px`;
+    panel.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside, true);
+    panel.querySelector('a')?.focus();
+    return undefined;
+  });
+  panel.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    close();
+    button.focus();
+  });
+  panel.addEventListener('click', (e) => e.target.closest('a') && close());
+  const fit = (rail) => {
+    // Phones show the sections in their own menu, not in the rail.
+    if (!rail.clientHeight || getComputedStyle(items[0] ?? rail).display === 'none') return;
+    items.forEach((el) => (el.hidden = false));
+    node.hidden = true;
+    away = [];
+    // Open, the rail scrolls instead: every section stays in it.
+    if (rail.closest('.ws')?.dataset.rail === 'open' || rail.scrollHeight <= rail.clientHeight) {
+      close();
+      return;
+    }
+    node.hidden = false;
+    for (let i = items.length - 1; i >= 0 && rail.scrollHeight > rail.clientHeight; i--) {
+      if (items[i].getAttribute('aria-current') === 'page') continue;
+      items[i].hidden = true;
+      away.unshift(i);
+    }
+    count.textContent = num(away.length);
+    const waiting = away.reduce((n, i) => n + countOf(sections[i]), 0);
+    button.classList.toggle('ws-rail-more-waiting', waiting > 0);
+    button.setAttribute('aria-label', waiting ? `${away.length} more sections, some waiting` : `${away.length} more sections`);
+    if (!panel.hidden) close();
+  };
+  return {
+    node,
+    refit: () => {},
+    watch(rail) {
+      let frame = 0;
+      const again = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => fit(rail));
+      };
+      new ResizeObserver(again).observe(rail);
+      this.refit = again;
+    }
+  };
 }
 
 /**
@@ -78,9 +165,19 @@ export function rail(me, section, getRoot) {
     railTip(item, getRoot);
     return item;
   });
-  const current = sections.find((s) => s.id === section)?.label ?? 'Workspace';
+  const current = section === 'account' ? 'Account' : (sections.find((s) => s.id === section)?.label ?? 'Workspace');
 
-  const toggle = h('button', { type: 'button', class: 'ws-rail-item ws-rail-toggle', 'aria-label': 'Show or hide the sections’ names', dataset: { label: 'Show names' } }, icon(GLYPHS.fold), h('span', { class: 'ws-rail-label', 'aria-hidden': 'true' }, 'Hide names'));
+  const arrow = icon(['M14.5 6.5 9 12l5.5 5.5', 'M5.5 5v14']);
+  arrow.firstChild.setAttribute('class', 'ws-rail-arrow');
+  const toggleLabel = h('span', { class: 'ws-rail-label', 'aria-hidden': 'true' }, 'Collapse');
+  const toggle = h('button', { type: 'button', class: 'ws-rail-item ws-rail-toggle' }, arrow, toggleLabel);
+  const showToggle = () => {
+    const open = getRoot()?.dataset.rail === 'open';
+    const name = open ? 'Collapse' : 'Expand';
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', name);
+    toggle.dataset.label = name;
+  };
   toggle.addEventListener('click', () => {
     const open = getRoot().dataset.rail !== 'open';
     if (open) getRoot().dataset.rail = 'open';
@@ -90,8 +187,12 @@ export function rail(me, section, getRoot) {
     } catch (err) {
       console.warn('zotune: the rail stays this way for this visit only:', err.message);
     }
+    if (tip) tip.hidden = true;
+    showToggle();
+    more.refit();
   });
   railTip(toggle, getRoot);
+  requestAnimationFrame(showToggle);
 
   // Phones: the member's face opens the sections as a menu.
   const button = h('button', { type: 'button', class: 'ws-menu-button', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-controls': 'ws-menu', 'aria-label': 'Workspace sections' }, h('span', { class: 'ws-rail-face' }, face()), h('span', { class: 'ws-menu-dot', hidden: true, 'aria-hidden': 'true' }));
@@ -101,7 +202,7 @@ export function rail(me, section, getRoot) {
     { class: 'ws-menu', id: 'ws-menu', hidden: true },
     h('div', { class: 'ws-menu-who' }, h('span', { class: 'ws-rail-face ws-menu-face' }, face()), h('div', null, h('strong', null, me.name), h('span', null, roleName(me.role)))),
     h('nav', { class: 'ws-menu-list', 'aria-label': 'Workspace' }, sections.map((s, i) => h('a', { href: `/workspace?s=${s.id}`, class: starts(i) ? 'ws-menu-group' : null, 'aria-current': section === s.id ? 'page' : null }, icon(GLYPHS[s.id]), h('span', null, s.label), badge(s)))),
-    h('nav', { class: 'ws-menu-list', 'aria-label': 'More' }, link('/settings#account', GLYPHS.person, 'Account'), link('/', GLYPHS.home, 'The dictionary'))
+    h('nav', { class: 'ws-menu-list', 'aria-label': 'More' }, link('/workspace?s=account', GLYPHS.person, 'Account', { 'aria-current': section === 'account' ? 'page' : null }), link('/about', GLYPHS.info, 'About'), link('/', GLYPHS.home, 'Back to the dictionary'))
   );
   const setOpen = (open) => {
     panel.hidden = !open;
@@ -121,19 +222,24 @@ export function rail(me, section, getRoot) {
     button.focus();
   });
 
+  const counts = {};
+  const more = railMore(sections, items, (sec) => (sec.badge ? (counts[sec.badge] ?? 0) : 0));
   const el = h(
     'nav',
     { class: 'ws-rail', 'aria-label': 'Workspace' },
     h('span', { class: 'ws-rail-head' }, h('a', { href: '/', class: 'ws-logo', title: 'Zotune', 'aria-label': 'Zotune, the dictionary' }, h('img', { src: '/assets/icon-192.png', alt: '', width: 28, height: 28 })), h('span', { class: 'ws-rail-brand', 'aria-hidden': 'true' }, 'Workspace'), h('span', { class: 'ws-rail-title' }, current)),
     items,
+    more.node,
     h('span', { class: 'ws-rail-gap' }),
     toggle,
-    h('a', { href: '/settings#account', class: 'ws-rail-face ws-rail-me', title: `${me.name} · ${roleName(me.role)}`, 'aria-label': `Account: ${me.name}` }, h('span', { class: 'ws-rail-face-pic' }, face()), h('span', { class: 'ws-rail-label ws-rail-who', 'aria-hidden': 'true' }, h('b', null, me.name), h('small', null, roleName(me.role)))),
+    h('a', { href: '/workspace?s=account', class: 'ws-rail-face ws-rail-me', 'aria-current': section === 'account' ? 'page' : null, title: `${me.name} · ${roleName(me.role)}`, 'aria-label': `Account: ${me.name}` }, h('span', { class: 'ws-rail-face-pic' }, face()), h('span', { class: 'ws-rail-label ws-rail-who', 'aria-hidden': 'true' }, h('b', null, me.name), h('small', null, roleName(me.role)))),
     button,
     panel
   );
   /** Suggestions waiting, and unread mail, on the rail and in the phone's menu. */
-  const setBadges = (counts) => {
+  more.watch(el);
+  const setBadges = (now) => {
+    Object.assign(counts, now);
     let any = 0;
     for (const b of el.querySelectorAll('[data-badge]')) {
       const n = counts[b.dataset.badge] ?? 0;
@@ -151,137 +257,24 @@ export function pane(cls, children, { narrow = false } = {}) {
   return [h('main', { class: ['ws-main', 'ws-pane', cls, narrow ? 'is-narrow' : null], 'aria-label': 'Work area' }, h('div', { class: 'ws-work' }, children))];
 }
 
-/** One row of choices above a list: [[value, label], …]; `pick(value)` on a click. */
+/** One row of choices, as buttons: [[value, label], …]; `pick(value)` on a click. */
 export function segments(label, options, current, pick, cls = 'ws-segments') {
   const box = h('div', { class: cls, role: 'group', 'aria-label': label });
+  const group = { title: label, options, current, fallback: current };
   const draw = (now) =>
     box.replaceChildren(
       ...options.map(([value, text]) => {
         const b = h('button', { type: 'button', 'aria-current': String(value === now) }, text);
-        b.addEventListener('click', () => {
-          draw(value);
-          pick(value);
-        });
+        b.addEventListener('click', () => group.pick(value));
         return b;
       })
     );
+  group.pick = (value) => {
+    group.current = value;
+    draw(value);
+    pick(value);
+  };
   draw(current);
+  box.group = group;
   return box;
-}
-
-export const box = (title, ...children) => h('section', { class: 'ws-box' }, title ? h('h2', null, title) : null, ...children);
-export const pair = (name, value) => h('p', { class: 'ws-pair' }, h('span', null, name), h('span', null, value));
-export const who = (person) => h('div', { class: 'ws-who' }, h('span', { class: 'ws-avatar' }, person?.avatar_url ? h('img', { src: person.avatar_url, alt: '', referrerpolicy: 'no-referrer' }) : (person?.name ?? '?').slice(0, 1).toUpperCase()), h('span', null, person?.name ?? 'A visitor'));
-
-/**
- * A section with a list.
- *   title      the list's heading
- *   controls   nodes between the heading and the rows (segments, selects)
- *   search     the filter field's placeholder, or null for none
- *   load       ({ q, offset }) → { items, more, note? }; note: the count beside the heading
- *   row        (item) → { word, time?, sub?, unread? }
- *   show       (item, api) → { crumb, out?: [label, href], work: nodes, inspector: nodes }
- *   empty      what the list says with nothing in it
- *   foot       a node under the rows (a download link)
- * `api.reload()` reads the list again and reopens the item; `api.refresh(item)`
- * redraws the open item from a changed copy; `api.redraw()` redraws the rows.
- * Returns { panes, reload } for the view.
- */
-export function listPanes(root, { title, controls = [], search = null, load, row, show, empty = 'Nothing here.', foot = null, openFirst = false }) {
-  const count = h('span', null);
-  const ol = h('ol', { class: 'ws-rows' });
-  const more = h('button', { type: 'button', class: 'ws-more', hidden: true }, 'Show more');
-  const input = search ? h('input', { type: 'search', placeholder: search, 'aria-label': 'Filter the list' }) : null;
-  const listPane = h('section', { class: 'ws-list', 'aria-label': title }, h('div', { class: 'ws-list-head' }, h('h1', null, title), count), controls, input ? h('label', { class: 'ws-search' }, icon(GLYPHS.search), input) : null, ol, more, foot);
-  const work = h('main', { class: 'ws-main', 'aria-label': 'Work area' });
-  const inspector = h('aside', { class: 'ws-inspector', 'aria-label': 'Details' });
-
-  let items = [];
-  let current = null;
-  let seq = 0;
-  const nothing = () => {
-    current = null;
-    delete root.dataset.open;
-    work.replaceChildren(h('p', { class: 'ws-empty' }, 'Choose an item from the list.'));
-    inspector.replaceChildren();
-  };
-  const api = {
-    reload: () => reload(true),
-    /** Draws the rows again from the items as they now are, without asking the server. */
-    redraw: () => draw(),
-    refresh: (item) => {
-      const i = items.indexOf(current);
-      if (i >= 0) items[i] = item;
-      draw();
-      open(item);
-    }
-  };
-  const open = (item) => {
-    current = item;
-    for (const b of ol.querySelectorAll('.ws-row')) b.setAttribute('aria-current', String(items[Number(b.dataset.at)] === item));
-    root.dataset.open = '';
-    const shown = show(item, api);
-    const back = h('button', { type: 'button', class: 'ws-back', 'aria-label': 'Back to the list' }, icon(GLYPHS.back));
-    back.addEventListener('click', () => {
-      delete root.dataset.open;
-      window.scrollTo(0, 0);
-    });
-    work.replaceChildren(h('div', { class: 'ws-crumbs' }, back, h('span', null, title), h('span', { 'aria-hidden': 'true' }, '/'), h('span', { class: 'ws-crumb-word' }, shown.crumb), shown.out ? h('a', { class: 'ws-out', href: shown.out[1] }, shown.out[0]) : null), h('div', { class: 'ws-work' }, shown.work));
-    inspector.replaceChildren(...[shown.inspector].flat(Infinity).filter(Boolean));
-    work.scrollTop = 0;
-  };
-  const draw = () => {
-    ol.replaceChildren(
-      ...(items.length
-        ? items.map((item, at) => {
-            const r = row(item);
-            const b = h('button', { type: 'button', class: r.unread ? 'ws-row ws-row-unread' : 'ws-row', 'aria-current': String(item === current), dataset: { at: String(at) } }, h('span', { class: 'ws-row-top' }, h('span', { class: 'ws-row-word' }, r.word), r.time ? h('span', { class: 'ws-row-time' }, r.time) : null), r.sub ? h('span', { class: 'ws-row-sub' }, r.sub) : null);
-            b.addEventListener('click', () => open(item));
-            return h('li', null, b);
-          })
-        : [h('li', { class: 'ws-none' }, empty)])
-    );
-  };
-  const fail = (err) => ol.replaceChildren(h('li', { class: 'ws-none ws-fault', role: 'alert' }, err instanceof Error ? err.message : String(err)));
-  const key = (item) => item.id ?? item.term ?? null;
-  async function reload(keep = false) {
-    const mine = ++seq;
-    const kept = keep && current ? key(current) : null;
-    try {
-      const data = await load({ q: input?.value.trim() ?? '', offset: 0 });
-      if (mine !== seq) return;
-      items = data.items;
-      more.hidden = !data.more;
-      count.textContent = data.note ?? '';
-      const again = kept === null ? null : items.find((i) => key(i) === kept);
-      current = again ?? null;
-      draw();
-      if (again) open(again);
-      else if (openFirst && items.length && !matchMedia('(max-width: 760px)').matches) open(items[0]);
-      else nothing();
-    } catch (err) {
-      if (mine === seq) fail(err);
-    }
-  }
-  more.addEventListener('click', async () => {
-    more.disabled = true;
-    try {
-      const data = await load({ q: input?.value.trim() ?? '', offset: items.length, after: items.at(-1) });
-      items = [...items, ...data.items];
-      more.hidden = !data.more;
-      draw();
-    } catch (err) {
-      fail(err);
-    } finally {
-      more.disabled = false;
-    }
-  });
-  let timer = 0;
-  input?.addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => reload(), 250);
-  });
-  nothing();
-  reload();
-  return { panes: [listPane, work, inspector], reload: () => reload() };
 }

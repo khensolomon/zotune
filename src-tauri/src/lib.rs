@@ -9,6 +9,8 @@
 
 mod links;
 mod policy;
+#[cfg(desktop)]
+mod update;
 
 use tauri::{Runtime, WebviewUrl, WebviewWindowBuilder, utils::config::Color};
 use url::Url;
@@ -127,6 +129,7 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_window_state::Builder::new().skip_initial_state("main").build());
 
     builder
@@ -136,12 +139,25 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
             links::manage(app.handle());
+            #[cfg(desktop)]
+            update::manage(app.handle());
             main_window(app)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![links::take_links])
+        .invoke_handler(handlers())
         .run(tauri::generate_context!())
         .expect("zotune could not start");
+}
+
+#[cfg(desktop)]
+fn handlers<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![links::take_links, update::check_update, update::install_update]
+}
+
+/// A phone's app is kept current by its store.
+#[cfg(mobile)]
+fn handlers<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![links::take_links]
 }
 
 #[cfg(test)]

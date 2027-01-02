@@ -3,6 +3,7 @@ import { data, onStatus } from '../search-client.js';
 import { definitionPath } from '../router.js';
 import * as actions from '../actions.js';
 import { appVersion } from '../version.js';
+import { appUpdate } from '../components/app-update.js';
 import { member, signInError } from '../account.js';
 import { accountCard } from '../components/account-card.js';
 import { counting, setCounting } from '../used.js';
@@ -152,7 +153,8 @@ export default {
                   { class: 'meta-line' },
                   `zotune v${version.version}, released ${version.date}. `,
                   h('a', { href: 'https://github.com/khensolomon/zotune/blob/master/CHANGELOG.md', target: '_blank', rel: 'noopener' }, 'What changed')
-                )
+                ),
+            appUpdate()
           )
         )
       );

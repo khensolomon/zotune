@@ -126,9 +126,10 @@ test('figures, days and "ago" read the same everywhere in the workspace', () => 
 
 test('the sections each level has, and the small parts the panes share', async () => {
   const { sectionsFor, sectionFor } = await import('../app/js/workspace/sections.js');
-  assert.deepEqual(sectionsFor('member').map((s) => s.id), ['overview', 'contributions', 'ratings', 'inbox', 'offline']);
-  assert.deepEqual(sectionsFor('editor').map((s) => s.id).slice(-2), ['searches', 'comments']);
-  assert.equal(sectionsFor('owner').length, 11);
+  assert.deepEqual(sectionsFor('member').map((s) => s.id), ['overview', 'contributions', 'ratings', 'offline', 'inbox']);
+  assert.deepEqual(sectionsFor('editor').map((s) => s.id).slice(1, 4), ['suggestions', 'comments', 'searches']);
+  assert.equal(sectionsFor('owner').length, 12);
+  assert.equal(sectionFor('suggestions', 'member'), 'overview');
   assert.equal(sectionFor('tools', 'editor'), 'overview');
   assert.equal(sectionFor('tools', 'admin'), 'tools');
   const path = /^\/(?!\/)[^\\]*$/;
@@ -147,4 +148,21 @@ test('Tools learns which data release the headwords came from', async () => {
   assert.deepEqual(await (await s.get('Adam', 'workspace/headwords')).json(), { release: null });
   s.raw.prepare("INSERT INTO headwords_release (id, ref, words, loaded_at) VALUES (1, 'abc', 7, 100)").run();
   assert.deepEqual(await (await s.get('Adam', 'workspace/headwords')).json(), { release: { ref: 'abc', words: 7, loaded_at: 100 } });
+});
+
+test('the Overview carries a member\'s own figures and the searches; editors the queue; admins the site', async () => {
+  const { site } = await import('./helpers/site.mjs');
+  const s = await site();
+  await s.post(null, 'searches', { term: 'zzyx', found: false });
+  const mine = await (await s.get('Mya', 'workspace/overview')).json();
+  assert.deepEqual(Object.keys(mine.own).sort(), ['joined', 'rated', 'sessions', 'suggestions']);
+  assert.equal(mine.searches.today, 1);
+  assert.deepEqual(mine.searches.wanted, [{ term: 'zzyx', hits: 1 }]);
+  assert.equal(mine.searches.daily.length, 1);
+  assert.ok(!('suggestions' in mine) && !('site' in mine) && !('unread' in mine));
+  const editor = await (await s.get('Edith', 'workspace/overview')).json();
+  assert.ok('suggestions' in editor && Array.isArray(editor.disliked) && !('site' in editor));
+  const admin = await (await s.get('Adam', 'workspace/overview')).json();
+  assert.equal(typeof admin.unread, 'number');
+  assert.ok(admin.site.version);
 });

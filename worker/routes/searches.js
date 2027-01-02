@@ -14,11 +14,17 @@
  *   GET  /api/searches/meant?term=          the right spelling editors gave a misspelling, or
  *                                           null; kept for ten minutes
  *   GET  /api/workspace/searches            editors: ?show=missed|found|all (missed: never
- *                                           found in the period), ?days=1|7|30|90|0 (0: all
- *                                           kept), ?q= (contains), ?order=hits|recent|az,
- *                                           ?label=open|none|add|misspelling|noise|all (open:
- *                                           to sort or to add), ?offset=; 50 a page;
- *                                           ?format=csv: every matching word
+ *                                           found in the period), ?days=1|3|5|7|30|90|0 (0:
+ *                                           all kept), ?q= (contains), ?order=hits|recent|
+ *                                           days|az, ?label=open|none|add|misspelling|noise|
+ *                                           all (open: to sort or to add), ?min= searches at
+ *                                           least, ?spread= days at least, ?shape=word|
+ *                                           phrase|digits, ?fresh=1 first searched in the
+ *                                           period, ?noted=1 with a note, ?offset=; 50 a
+ *                                           page, with the counts of the period. ?format=csv
+ *                                           (&columns=all|word): every matching word
+ *   GET  /api/workspace/searches/word?term= one word day by day, its label and note, and
+ *                                           the headwords spelled nearly the same
  *   POST /api/workspace/searches/mark       { terms: [..], label?, note?, means? }: editors label up
  *                                           to 200 words at once (label null takes it off);
  *                                           a note goes on one word
@@ -36,7 +42,7 @@ import { csvCell } from './members.js';
 import { matchKey } from '../../app/js/text.js';
 
 const PAGE = 50;
-const DAYS = [1, 7, 30, 90, 0];
+const DAYS = [1, 3, 5, 7, 30, 90, 0];
 const LABELS = ['add', 'misspelling', 'noise'];
 const TERM = /^[\p{L}\p{N}][\p{L}\p{N}' -]{0,59}$/u;
 
@@ -111,55 +117,181 @@ export async function meant(request, env) {
 export async function searches(request, env, actor, what) {
   if (!atLeast(actor.role, 'editor')) throw new AppError('forbidden', 'Searches are for editors, admins and owners.');
   if (request.method === 'GET' && what === undefined) return list(request, env);
+  if (request.method === 'GET' && what === 'word') return word(request, env);
   if (request.method === 'POST' && what === 'mark') return mark(request, env, actor);
   if (request.method === 'POST' && what === 'prune') return prune(request, env, actor);
   throw new AppError('not_found', `No API route for ${request.method} ${new URL(request.url).pathname}`);
 }
 
+const SHOWS = ['missed', 'found', 'all'];
+const MINS = [1, 2, 5, 10, 25];
+const SPREADS = [1, 2, 5];
+const CSV_COLUMNS = ['all', 'word'];
+/** A word's shape: one word, several, or holding a digit. */
+const SHAPES = { '': '', word: "term NOT LIKE '% %' AND term NOT GLOB '*[0-9]*'", phrase: "term LIKE '% %'", digits: "term GLOB '*[0-9]*'" };
+/** What the list shows by label; "open" is what is left to do. */
+const LABEL_VIEWS = { open: "(label IS NULL OR label = 'add')", none: 'label IS NULL', add: "label = 'add'", misspelling: "label = 'misspelling'", noise: "label = 'noise'", all: '' };
+const ORDERS = { hits: 'hits DESC, term', recent: 'last DESC, hits DESC, term', days: 'days DESC, hits DESC, term', az: 'term' };
+
+/** The list's filter, from the address; anything unknown is refused. @param {URLSearchParams} q */
+function filterOf(q) {
+  const one = (/** @type {string} */ name, /** @type {readonly (string | number)[]} */ allowed, /** @type {string | number} */ fallback) => {
+    const raw = q.get(name);
+    if (raw === null) return fallback;
+    const hit = allowed.find((v) => String(v) === raw);
+    if (hit === undefined) throw new AppError('bad_request', `${name} is one of ${allowed.join(', ')}`);
+    return hit;
+  };
+  const show = /** @type {string} */ (one('show', SHOWS, 'missed'));
+  const offset = Number(q.get('offset') ?? 0);
+  if (!Number.isInteger(offset) || offset < 0) throw new AppError('bad_request', 'offset is a whole number, 0 or more');
+  return {
+    show,
+    days: /** @type {number} */ (one('days', DAYS, 30)),
+    label: /** @type {keyof typeof LABEL_VIEWS} */ (one('label', Object.keys(LABEL_VIEWS), show === 'missed' ? 'open' : 'all')),
+    order: /** @type {keyof typeof ORDERS} */ (one('order', Object.keys(ORDERS), 'hits')),
+    min: /** @type {number} */ (one('min', MINS, 1)),
+    spread: /** @type {number} */ (one('spread', SPREADS, 1)),
+    shape: /** @type {keyof typeof SHAPES} */ (one('shape', Object.keys(SHAPES), '')),
+    fresh: q.get('fresh') === '1',
+    noted: q.get('noted') === '1',
+    contains: (q.get('q') ?? '').trim().toLowerCase().slice(0, 60),
+    offset
+  };
+}
+
+/**
+ * The words of the period with their figures and labels, as a table `w`
+ * the list, its counts and the CSV all read: every filter but show, label
+ * and note, which the counts are taken across.
+ * @param {ReturnType<typeof filterOf>} f
+ */
+function grouped(f) {
+  const binds = [];
+  const bind = (/** @type {unknown} */ v) => `?${binds.push(v)}`;
+  const where = [];
+  if (f.days > 0) {
+    const since = bind(new Date(Date.now() - (f.days - 1) * 86400000).toISOString().slice(0, 10));
+    where.push(`day >= ${since}`);
+    if (f.fresh) where.push(`NOT EXISTS (SELECT 1 FROM search_counts o WHERE o.term = search_counts.term AND o.day < ${since})`);
+  }
+  if (f.contains) where.push(`instr(term, ${bind(f.contains)}) > 0`);
+  if (f.shape) where.push(SHAPES[f.shape]);
+  const having = [f.min > 1 ? `sum(hits) >= ${f.min}` : '', f.spread > 1 ? `count(*) >= ${f.spread}` : ''].filter(Boolean);
+  const sql = `WITH w AS (
+    SELECT c.term, c.hits, c.days, c.first, c.last, c.found, m.label, m.note, m.means FROM (
+      SELECT term, sum(hits) AS hits, count(*) AS days, min(day) AS first, max(day) AS last, max(found) AS found
+      FROM search_counts ${where.length ? `WHERE ${where.join(' AND ')}` : ''} GROUP BY term ${having.length ? `HAVING ${having.join(' AND ')}` : ''}
+    ) c LEFT JOIN search_marks m ON m.term = c.term)`;
+  return { sql, binds };
+}
+
+/** What of `w` the list shows. @param {ReturnType<typeof filterOf>} f */
+function shown(f) {
+  const where = [f.show === 'missed' ? 'found = 0' : f.show === 'found' ? 'found = 1' : '', f.show === 'missed' ? LABEL_VIEWS[f.label] : '', f.noted ? 'note IS NOT NULL' : ''].filter(Boolean);
+  return where.length ? `WHERE ${where.join(' AND ')}` : '';
+}
+
+/** Which of `terms` are headwords now. @param {D1Database} db @param {string[]} terms */
+async function headwordsNow(db, terms) {
+  const now = new Set();
+  for (let i = 0; i < terms.length; i += 50) {
+    const part = terms.slice(i, i + 50);
+    const keys = part.map((t) => matchKey(t));
+    const { results } = await db.prepare(`SELECT key FROM headwords WHERE key IN (${keys.map((_, k) => `?${k + 1}`).join(', ')})`).bind(...keys).all();
+    const have = new Set(results.map((r) => String(r.key)));
+    part.forEach((t, k) => have.has(keys[k]) && now.add(t));
+  }
+  return now;
+}
+
 /** @param {Request} request @param {{ APP: D1Database }} env */
 async function list(request, env) {
   const q = new URL(request.url).searchParams;
-  const show = q.get('show') ?? 'missed';
-  if (!['missed', 'found', 'all'].includes(show)) throw new AppError('bad_request', 'show is missed, found or all');
-  const days = Number(q.get('days') ?? 30);
-  if (!DAYS.includes(days)) throw new AppError('bad_request', `days is one of ${DAYS.join(', ')}`);
-  const label = q.get('label') ?? (show === 'missed' ? 'open' : 'all');
-  if (!['open', 'none', 'all', ...LABELS].includes(label)) throw new AppError('bad_request', `label is open, none, all, ${LABELS.join(' or ')}`);
-  const order = q.get('order') ?? 'hits';
-  const orders = { hits: 'hits DESC, c.term', recent: 'last DESC, c.term', az: 'c.term' };
-  if (!Object.hasOwn(orders, order)) throw new AppError('bad_request', 'order is hits, recent or az');
-  const offset = Number(q.get('offset') ?? 0);
-  if (!Number.isInteger(offset) || offset < 0) throw new AppError('bad_request', 'offset is a whole number, 0 or more');
-  const contains = (q.get('q') ?? '').trim().toLowerCase().slice(0, 60);
-
-  const where = [];
-  const binds = [];
-  const bind = (/** @type {unknown} */ v) => `?${binds.push(v)}`;
-  if (days > 0) where.push(`c.day >= ${bind(new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10))}`);
-  if (contains) where.push(`instr(c.term, ${bind(contains)}) > 0`);
-  const having = [];
-  if (show === 'missed') having.push('max(c.found) = 0');
-  if (show === 'found') having.push('max(c.found) = 1');
-  if (label === 'open') having.push("(m.label IS NULL OR m.label = 'add')");
-  else if (label === 'none') having.push('m.label IS NULL');
-  else if (label !== 'all') having.push(`m.label = ${bind(label)}`);
-  const sql = `SELECT c.term AS term, sum(c.hits) AS hits, count(*) AS days, max(c.day) AS last, min(c.day) AS first, max(c.found) AS found, m.label, m.note, m.means
-    FROM search_counts c LEFT JOIN search_marks m ON m.term = c.term
-    ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-    GROUP BY c.term ${having.length ? `HAVING ${having.join(' AND ')}` : ''}`;
-  const row = (/** @type {Record<string, unknown>} */ r) => ({ term: String(r.term), hits: Number(r.hits), days: Number(r.days), first: String(r.first), last: String(r.last), found: Number(r.found) === 1, label: r.label ?? null, note: r.note ?? null, means: r.means ?? null });
+  const f = filterOf(q);
+  const { sql, binds } = grouped(f);
+  const db = env.APP;
 
   if (q.get('format') === 'csv') {
-    const { results } = await env.APP.prepare(`${sql} ORDER BY ${orders[/** @type {keyof typeof orders} */ (order)]} LIMIT 20000`).bind(...binds).all();
-    const lines = [['word', 'searches', 'days', 'first', 'last', 'found', 'label', 'note'].join(',')];
-    for (const r of results.map(row)) lines.push([r.term, r.hits, r.days, r.first, r.last, r.found ? 'yes' : 'no', r.label ?? '', r.note ?? ''].map((c) => csvCell(String(c))).join(','));
+    const columns = q.get('columns') ?? 'all';
+    if (!CSV_COLUMNS.includes(columns)) throw new AppError('bad_request', `columns is ${CSV_COLUMNS.join(' or ')}`);
+    const { results } = await db.prepare(`${sql} SELECT * FROM w ${shown(f)} ORDER BY ${ORDERS[f.order]} LIMIT 20000`).bind(...binds).all();
+    const lines = columns === 'word' ? ['word'] : [['word', 'searches', 'days', 'first', 'last', 'found', 'label', 'right spelling', 'note'].join(',')];
+    for (const r of results) lines.push((columns === 'word' ? [r.term] : [r.term, r.hits, r.days, r.first, r.last, Number(r.found) === 1 ? 'yes' : 'no', r.label ?? '', r.means ?? '', r.note ?? '']).map((c) => csvCell(String(c))).join(','));
     return new Response(`${lines.join('\n')}\n`, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="zotune-searches-${today()}.csv"`, 'cache-control': 'no-store' } });
   }
-  const [{ results }, total] = await Promise.all([
-    env.APP.prepare(`${sql} ORDER BY ${orders[/** @type {keyof typeof orders} */ (order)]} LIMIT ${PAGE + 1} OFFSET ${offset}`).bind(...binds).all(),
-    env.APP.prepare(`SELECT count(*) AS words, coalesce(sum(hits), 0) AS hits FROM (${sql})`).bind(...binds).first()
+
+  const [{ results }, listed, all] = await Promise.all([
+    db.prepare(`${sql} SELECT * FROM w ${shown(f)} ORDER BY ${ORDERS[f.order]} LIMIT ${PAGE + 1} OFFSET ${f.offset}`).bind(...binds).all(),
+    db.prepare(`${sql} SELECT count(*) AS n, coalesce(sum(hits), 0) AS hits FROM w ${shown(f)}`).bind(...binds).first(),
+    db
+      .prepare(
+        `${sql} SELECT count(*) AS words, coalesce(sum(hits), 0) AS hits, coalesce(sum(found = 0), 0) AS missed, coalesce(sum(found = 1), 0) AS found,
+           coalesce(sum(found = 0 AND label IS NULL), 0) AS l_none, coalesce(sum(found = 0 AND label = 'add'), 0) AS l_add,
+           coalesce(sum(found = 0 AND label = 'misspelling'), 0) AS l_misspelling, coalesce(sum(found = 0 AND label = 'noise'), 0) AS l_noise FROM w`
+      )
+      .bind(...binds)
+      .first()
   ]);
-  return json({ words: results.slice(0, PAGE).map(row), more: results.length > PAGE, total: { words: Number(total?.words ?? 0), hits: Number(total?.hits ?? 0) } });
+  const page = results.slice(0, PAGE);
+  // A word never found that has since become a headword says so.
+  const now = await headwordsNow(db, page.filter((r) => Number(r.found) === 0).map((r) => String(r.term)));
+  const n = (/** @type {unknown} */ v) => Number(v ?? 0);
+  const counts = { listed: n(listed?.n), words: n(all?.words), hits: n(all?.hits), missed: n(all?.missed), found: n(all?.found), labels: { none: n(all?.l_none), add: n(all?.l_add), misspelling: n(all?.l_misspelling), noise: n(all?.l_noise) } };
+  return json({
+    words: page.map((r) => ({ term: String(r.term), hits: Number(r.hits), days: Number(r.days), first: String(r.first), last: String(r.last), found: Number(r.found) === 1, now: now.has(String(r.term)), label: r.label ?? null, note: r.note ?? null, means: r.means ?? null })),
+    more: results.length > PAGE,
+    counts,
+    total: { words: counts.listed, hits: n(listed?.hits) }
+  });
+}
+
+/** How many single-letter changes turn `a` into `b`, up to `most` (more: most + 1). */
+export function editDistance(a, b, most = 2) {
+  if (Math.abs(a.length - b.length) > most) return most + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let least = i;
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      least = Math.min(least, row[j]);
+    }
+    if (least > most) return most + 1;
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/**
+ * GET /api/workspace/searches/word?term=: one searched word, day by day,
+ * with its label and, for a word never found, the headwords spelled nearly
+ * the same (to tell a misspelling from a missing word).
+ * @param {Request} request @param {{ APP: D1Database }} env
+ */
+async function word(request, env) {
+  const term = termOf(new URL(request.url).searchParams.get('term'));
+  const db = env.APP;
+  const { results } = await db.prepare('SELECT day, hits, found FROM search_counts WHERE term = ?1 ORDER BY day').bind(term).all();
+  if (!results.length) throw new AppError('not_found', `“${term}” was not searched.`);
+  const daily = results.map((r) => ({ day: String(r.day), hits: Number(r.hits), found: Number(r.found) === 1 }));
+  const found = daily.some((d) => d.found);
+  const key = matchKey(term);
+  const now = found ? false : (await headwordsNow(db, [term])).size > 0;
+  const mark = await db.prepare('SELECT m.label, m.note, m.means, m.marked_at, u.name AS marked_by FROM search_marks m LEFT JOIN users u ON u.id = m.marked_by WHERE m.term = ?1').bind(term).first();
+  /** @type {string[]} */
+  let near = [];
+  if (!found && !now && key.length >= 3) {
+    // Headwords that start alike and are about as long, nearest first.
+    const like = await db.prepare('SELECT key, word FROM headwords WHERE key LIKE ?1 AND length(key) BETWEEN ?2 AND ?3 LIMIT 4000').bind(`${key.slice(0, 2).replace(/[%_]/g, '')}%`, key.length - 2, key.length + 2).all();
+    near = like.results
+      .map((r) => ({ word: String(r.word), d: editDistance(key, String(r.key)) }))
+      .filter((x) => x.d <= 2)
+      .sort((a, b) => a.d - b.d || a.word.localeCompare(b.word))
+      .slice(0, 6)
+      .map((x) => x.word);
+  }
+  return json({ term, hits: daily.reduce((a, d) => a + d.hits, 0), found, now, daily, label: mark?.label ?? null, note: mark?.note ?? null, means: mark?.means ?? null, marked_by: mark?.marked_by ?? null, marked_at: mark?.marked_at ?? null, near });
 }
 
 /** @param {Request} request @param {{ APP: D1Database }} env @param {import('../lib/session.js').Member} actor */
@@ -204,7 +336,8 @@ async function mark(request, env, actor) {
       );
   }
   await db.batch(steps);
-  return json({ ok: true, marked: terms.length });
+  const after = terms.length === 1 ? await db.prepare('SELECT label, note, means FROM search_marks WHERE term = ?1').bind(terms[0]).first() : null;
+  return json({ ok: true, marked: terms.length, ...(terms.length === 1 ? { label: after?.label ?? null, note: after?.note ?? null, means: after?.means ?? null } : {}) });
 }
 
 /** @param {Request} request @param {{ APP: D1Database }} env @param {import('../lib/session.js').Member} actor */

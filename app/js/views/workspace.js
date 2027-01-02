@@ -35,6 +35,7 @@ import { inboxPanes, messagesPane } from '../workspace/inbox.js';
 import { noticesPane } from '../workspace/notices.js';
 import { toolsPane } from '../workspace/tools.js';
 import { offlinePane } from '../workspace/offline.js';
+import { accountPane } from '../workspace/account.js';
 
 export { SECTIONS, sectionFor, sectionsFor };
 
@@ -67,26 +68,28 @@ export default {
       navigate(back, { replace: true });
       return;
     }
-    const section = sectionFor(query.get('s'), me.role);
-    ctx.setTitle(`${SECTIONS.find((s) => s.id === section).label} · Workspace`);
+    const section = query.get('s') === 'account' ? 'account' : sectionFor(query.get('s'), me.role);
+    ctx.setTitle(`${section === 'account' ? 'Account' : SECTIONS.find((s) => s.id === section).label} · Workspace`);
     const admin = me.role === 'admin' || me.role === 'owner';
     const el = h('div', { class: 'ws', dataset: { section, ...(railOpen() ? { rail: 'open' } : {}) } });
     const bar = rail(me, section, () => el);
     const summary = () =>
       get('/api/workspace/summary').then(
-        (sum) => bar.setBadges({ waiting: sum.waiting, mail: sum.answers + sum.unread }),
+        (sum) => bar.setBadges({ waiting: me.role === 'member' ? 0 : sum.waiting, mail: sum.answers + sum.unread }),
         (err) => console.warn('zotune: the workspace summary was not read:', err.message)
       );
     summary();
     const sections = {
+      account: () => accountPane(me, error ? h('p', { class: 'ws-alert', role: 'alert' }, error) : null),
       overview: () => overviewPane(me),
-      contributions: () => contributionsPanes(el, me, summary),
-      ratings: () => ratingsPanes(el, me),
-      inbox: () => (admin && query.get('mine') !== '1' ? inboxPanes(el, summary) : messagesPane(admin, summary)),
+      suggestions: () => contributionsPanes(el, me, summary, 'suggestions'),
+      contributions: () => contributionsPanes(el, me, summary, 'contributions'),
+      ratings: () => ratingsPanes(el, me.role !== 'member'),
+      inbox: () => (admin && query.get('mine') !== '1' ? inboxPanes(el, () => summary()) : messagesPane(() => summary())),
       offline: () => offlinePane(),
-      searches: () => searchesPanes(el, me),
+      searches: () => searchesPanes(el, { admin, editor: me.role !== 'member' }),
       comments: () => commentsPanes(el),
-      members: () => membersPanes(el, query),
+      members: () => membersPanes(el),
       notices: () => noticesPane(),
       settings: () => settingsPane(),
       tools: () => toolsPane()

@@ -41,22 +41,5 @@ export function twice(label, sure, run, cls = 'ws-danger is-quiet') {
   return b;
 }
 
-/** A block that loads itself: `load(redraw)` returns the nodes; failures are shown in place. */
-export function loader(load) {
-  const box = h('div', { class: 'ws-cards' }, h('p', { class: 'ws-quiet' }, 'Loading…'));
-  const draw = async () => {
-    try {
-      const nodes = await load(draw);
-      box.replaceChildren(...[nodes].flat(Infinity).filter(Boolean));
-    } catch (err) {
-      box.replaceChildren(h('p', { class: 'ws-fault', role: 'alert' }, message(err)));
-    }
-  };
-  draw();
-  return { el: box, draw };
-}
-
 export const block = (title, ...body) => h('section', { class: 'ws-block' }, h('h2', { class: 'ws-block-title' }, title), ...body);
-export const hero = (kicker, title, sub = null, side = null) => h('header', { class: 'ws-hero' }, h('div', null, h('p', { class: 'ws-hero-kicker' }, kicker), h('h1', { class: 'ws-hero-title' }, title), sub ? h('p', { class: 'ws-hero-sub' }, sub) : null), side ? h('p', { class: 'ws-hero-date' }, side) : null);
 export const tile = (label, value, sub = null, href = null, subClass = '') => h(href ? 'a' : 'div', { class: 'ws-tile', href }, h('span', { class: 'ws-tile-label' }, label), h('span', { class: 'ws-tile-value' }, value), h('span', { class: `ws-tile-sub ${subClass}` }, sub ?? ''));
-export const definitionHref = (word) => `/definition/${encodeURIComponent(word)}`;

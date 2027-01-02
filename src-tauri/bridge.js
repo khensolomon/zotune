@@ -50,6 +50,12 @@
         else current().startDragging().catch(report('move window'));
       });
     },
+    /**
+     * The desktop app's own updates (src/update.rs); null on a phone, which its
+     * store keeps current. check() → { current, latest, url, newer, install }:
+     * install is whether this copy can replace itself (not a .deb or .rpm).
+     */
+    updates: NATIVE.frame === null ? null : Object.freeze({ check: () => tauri().core.invoke('check_update'), install: () => tauri().core.invoke('install_update') }),
     /** `fn(path)` for each page of the app a zotune:// link names: the one the app was opened with, and later ones. */
     onDeepLink(fn) {
       const take = () =>

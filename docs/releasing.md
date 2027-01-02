@@ -98,22 +98,51 @@ tested and nothing is deployed. A bad version on live is put back from
    deploy; Settings → Environments) with required reviewers, so each live
    deploy waits for approval; and `master` protected from force pushes.
 
+## Tools: one command, run on GitHub
+
+As MyOrdbok's: every job done by hand is a command, described once in
+`shared/commands.js`. **Workspace → Tools** builds the command line from a
+form; **Actions → Run → Run workflow** (`run.yml`) takes the line in its
+Command box, checks it word by word (`scripts/run.mjs plan`) and runs it.
+The workspace holds no key to GitHub or the stores. `node scripts/run.mjs
+list` prints every command.
+
+| Command | Does |
+|---|---|
+| `database migrations [--apply]` | Lists the migrations not yet applied; with `--apply`, applies them |
+| `database headwords [--apply]` | Loads the dictionary's headwords for search engines (`docs/search-engines.md`) |
+| `database grant --email … --role … [--apply]` | Gives a member a level (`docs/accounts.md`) |
+| `google status` | What every Play track holds |
+| `google build apk` | A test APK |
+| `google build bundle [--track …] [--notes …] [--apply]` | The Play bundle; with `--apply`, onto the track |
+| `google release promote --from … --to … [--code …] [--rollout …] [--notes …] [--apply]` | A tested release onto another track |
+| `google release rollout|halt|resume --track … [--apply]` | Widen, stop or resume a staged rollout |
+| `google listing [--part …] [--language …] [--apply]` | The Play listing from `store/play/` (`store/README.md`) |
+| `apple status` | The App Store versions and the newest builds |
+| `apple build testflight [--apply]` | The iOS app; with `--apply`, to TestFlight |
+| `apple listing [--part …] [--apply]` | The version being prepared, from `store/app-store/` |
+| `apple review build [--build …] [--apply]` | Chooses the build for the version being prepared |
+| `apple review submit [--release …] [--apply]` | Sends the version for review |
+| `apple release [--apply]` | Releases the approved version |
+| `desktop build [--apply]` | The installers; with `--apply`, a GitHub release |
+
+A command that changes something only shows what it would do without
+`--apply` (Tools: Check only / Do it). Each run is titled by its command,
+and Tools lists the recent runs with what each found, read from GitHub's
+public API; the newest Google and Apple status also shows beside their forms.
+A script is given only the secrets its command names. One command runs at a
+time.
+
 ## The database
 
 Tables are added by the files in `assets/db/migrations`. A deploy never
-applies them, because both sites read the same database. **Actions →
-Database → Run workflow** does what is done by hand; each task only shows
-what it would do until **apply** is ticked:
+applies them, because both sites read the same database:
+`database migrations --apply` does (before, or right after, the code that
+uses them reaches beta). `database headwords --apply` is due after the first
+`0004` migration and after every data release; Workspace → Tools says when.
 
-| Task | Does | When |
-|---|---|---|
-| `migrations` | Lists the migrations not yet applied, and applies them | Before, or right after, the code that uses them reaches beta; until then only the features that use their tables fail |
-| `headwords` | Loads the dictionary's headwords for search engines (`docs/search-engines.md`) | After the first `0004` migration, and after every data release (`app/data/source.json` changed). Workspace → Tools says when it is due |
-| `grant` | Gives a member a level (`docs/accounts.md`) | For the first owner; later levels are given in the workspace |
-
-The workflow file is read from `master`, so a new task shows in the list
-once it has been merged there; the branch chosen in the form decides which
-code runs.
+The Database workflow (`database.yml`) does the same three jobs from a form
+and stays for now; the Run workflow is the one Tools writes for.
 
 ## Worker secrets and settings
 
@@ -132,15 +161,16 @@ Analytics Engine dataset, the hourly trigger, and the rate limits
 ## The apps
 
 `apps.yml` proves on every push that the Linux, Android and iOS apps still
-compile. **Actions → Release the apps → Run workflow** (`release.yml`)
-builds them for people; choose branch `master` for anything sent to a store.
+compile. `release.yml` builds them for people: started by the Run workflow
+for the build commands above, or by hand (**Actions → Release the apps →
+Run workflow**). Choose branch `master` for anything sent to a store.
 
 | Build | Gives | Needs |
 |---|---|---|
 | `android-apk` | An APK to install on a phone for testing (artifact). Signed with a key made for that run: it cannot update an install from Play | Nothing |
 | `android-play` | The signed bundle `zotune-play-….aab` (artifact); with **upload** ticked, put on the Play track chosen (`scripts/play-upload.mjs`) | Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; for the upload, `GOOGLE_PLAY_ACCOUNT` (a Google service account's JSON key, given “Release apps to testing tracks” for the app in the Play Console, Users and permissions) |
 | `ios-testflight` | The iOS app, built and signed; with **upload** ticked, sent to App Store Connect, where it reaches TestFlight | Secrets `APPLE_API_ISSUER`, `APPLE_API_KEY` (the key's id), `APPLE_API_KEY_P8` (the `.p8` file's text); the app record `com.zotune.app` in App Store Connect |
-| `desktop` | The Linux, macOS and Windows installers (artifacts), unsigned: macOS and Windows warn on first open | Nothing |
+| `desktop` | The Linux, macOS and Windows installers (artifacts); with **upload** ticked, published as the GitHub release `v<version>` with the updater's `latest.json` | Secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` |
 
 A missing or wrong secret stops the run at its first step, naming it.
 
@@ -158,5 +188,27 @@ A missing or wrong secret stops the run at its first step, naming it.
 - Play's API takes a bundle only after the app's first was uploaded in the
   Play Console by hand; a new service account can take a day to be known.
 
-Not yet: signed desktop installers, and the desktop apps updating
-themselves.
+### Desktop updates
+
+An installed desktop copy asks
+`github.com/khensolomon/zotune/releases/latest/download/latest.json` when
+**Settings › About › Check for updates** is pressed
+(`src-tauri/src/update.rs`, as Lai Siangtho's). A newer version is installed
+in place on Windows, macOS and from an AppImage; a `.deb` or `.rpm` belongs
+to the system's packages, and its reader is given the release page.
+
+- Each self-updating installer is signed with the updater's key while it is
+  built; its public half is `plugins.updater.pubkey` in
+  `src-tauri/tauri.conf.json`. A build signed with another key stops the run.
+- **The private key and its password cannot be replaced.** Installed copies
+  accept only updates signed with it: if it is lost, they never update again
+  and every reader must install by hand.
+- The release is made in one step, after every installer is built, and a
+  tag that exists is an error, not an overwrite: stamp a new version first.
+- A local `npm run app:build` needs the key too
+  (`TAURI_SIGNING_PRIVATE_KEY` in the environment), or
+  `--config '{"bundle":{"createUpdaterArtifacts":false}}'`.
+
+The installers carry no system signature: macOS and Windows warn on first
+open. That needs an Apple Developer ID certificate and a Windows
+code-signing certificate.

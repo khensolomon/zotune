@@ -22,6 +22,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": [
       "deb",
       "rpm",
@@ -55,15 +56,24 @@
     },
     "android": {
       "minSdkVersion": 26,
-      "versionCode": 20
+      "versionCode": 24
     },
     "iOS": {
       "developmentTeam": "AY23P8UZ8P",
       "minimumSystemVersion": "16.4",
-      "bundleVersion": "20"
+      "bundleVersion": "24"
     }
   },
   "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI2RTY4MjYyNDIwMzA4MzcKUldRM0NBTkNZb0xtdG4xUHRQdFNzTnpQc09aMEZVSUcvQWtlbENtd0wxMFZ5VWpqQ1lCVEVxWXEK",
+      "endpoints": [
+        "https://github.com/khensolomon/zotune/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    },
     "deep-link": {
       "desktop": {
         "schemes": [

@@ -4,7 +4,9 @@
  *   POST /api/messages                 { kind, body, reply_to?, page?, website? }
  *   GET  /api/messages                 a member's own messages, with the answers
  *   POST /api/messages/seen            the member has seen the answers
- *   GET  /api/workspace/messages?status=new|read|replied|done|all&kind=&q=&before=   admins
+ *   GET  /api/workspace/messages?status=new|read|replied|done|all&kind=&from=member|visitor
+ *        &answer=yes|no&q=&before=     admins; q matches the text, the member or the address
+ *   POST /api/workspace/messages/bulk  { ids, action: read|done|new|thank|delete, answer? }   admins
  *   POST /api/workspace/messages/{id}  { status?, note?, answer? }   admins
  *   POST /api/workspace/messages/{id}/delete                         admins
  *
@@ -28,6 +30,8 @@ export const KINDS = Object.freeze(['question', 'problem', 'idea', 'thanks', 'ot
 const STATES = ['new', 'read', 'replied', 'done'];
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,120}\.[a-z]{2,}$/i;
 const PAGE = 30;
+/** Most messages one action takes. */
+const BULK_MAX = 200;
 
 /** @typedef {{ APP: D1Database }} Env */
 
@@ -93,11 +97,19 @@ export async function inbox(request, env, actor, parts) {
     const before = q.get('before');
     if (before !== null && !/^\d+$/.test(before)) throw new AppError('bad_request', 'before is a message id');
     const contains = (q.get('q') ?? '').trim().slice(0, 100);
+    const from = q.get('from') ?? '';
+    if (from && from !== 'member' && from !== 'visitor') throw new AppError('bad_request', 'from is member or visitor');
+    const answered = q.get('answer') ?? '';
+    if (answered && answered !== 'yes' && answered !== 'no') throw new AppError('bad_request', 'answer is yes or no');
     const [{ results }, counts] = await Promise.all([
       db
         .prepare(
           `SELECT m.*, u.name FROM messages m LEFT JOIN users u ON u.id = m.user_id
-           WHERE (?1 = 'all' OR m.status = ?1) AND (?2 = '' OR m.kind = ?2) AND (?3 = '' OR instr(lower(m.body), lower(?3)) > 0) AND (?4 IS NULL OR m.id < ?4)
+           WHERE (?1 = 'all' OR m.status = ?1) AND (?2 = '' OR m.kind = ?2)
+             AND (?3 = '' OR instr(lower(m.body), lower(?3)) > 0 OR instr(lower(coalesce(u.name, '')), lower(?3)) > 0 OR instr(lower(coalesce(u.email, m.reply_to, '')), lower(?3)) > 0)
+             AND (?4 IS NULL OR m.id < ?4)
+             ${from === 'member' ? 'AND m.user_id IS NOT NULL' : from === 'visitor' ? 'AND m.user_id IS NULL' : ''}
+             ${answered === 'yes' ? 'AND m.answer IS NOT NULL' : answered === 'no' ? 'AND m.answer IS NULL' : ''}
            ORDER BY m.id DESC LIMIT ${PAGE + 1}`
         )
         .bind(status, kind, contains, before === null ? null : Number(before))
@@ -120,10 +132,34 @@ export async function inbox(request, env, actor, parts) {
         at: Number(r.created_at)
       })),
       more: results.length > PAGE,
-      counts: Object.fromEntries(counts.results.map((c) => [String(c.status), Number(c.n)]))
+      counts: { new: 0, read: 0, replied: 0, done: 0, ...Object.fromEntries(counts.results.map((c) => [String(c.status), Number(c.n)])) },
+      unread: Number(counts.results.find((c) => c.status === 'new')?.n ?? 0)
     });
   }
   const [id, what] = parts;
+  if (request.method === 'POST' && id === 'bulk' && parts.length === 1) {
+    // One action on many: { ids, action: read|done|new|thank|delete, answer? }. A thank-you
+    // reaches members only; a visitor has no Inbox and is counted as skipped.
+    const data = await bodyOf(request);
+    if (!Array.isArray(data.ids) || data.ids.length < 1 || data.ids.length > BULK_MAX || !data.ids.every((n) => Number.isInteger(n) && n > 0)) throw new AppError('bad_request', `ids lists 1 to ${BULK_MAX} message ids`);
+    const ids = [...new Set(/** @type {number[]} */ (data.ids))];
+    const marks = ids.map((_, i) => `?${i + 1}`).join(', ');
+    const action = data.action;
+    if (action === 'delete') {
+      const out = await db.prepare(`DELETE FROM messages WHERE id IN (${marks})`).bind(...ids).run();
+      return json({ ok: true, changed: out.meta.changes, skipped: 0 });
+    }
+    if (action === 'thank') {
+      const answer = typeof data.answer === 'string' ? data.answer.replace(/\r\n?/g, '\n').trim() : '';
+      if (!answer || answer.length > 4000) throw new AppError('bad_request', 'An answer is 1 to 4000 letters');
+      const out = await db.prepare(`UPDATE messages SET answer = ?${ids.length + 1}, answered_by = ?${ids.length + 2}, answered_at = unixepoch(), seen_at = NULL, status = 'done' WHERE id IN (${marks}) AND user_id IS NOT NULL`).bind(...ids, answer, actor.id).run();
+      const all = await db.prepare(`UPDATE messages SET status = 'done' WHERE id IN (${marks}) AND user_id IS NULL`).bind(...ids).run();
+      return json({ ok: true, changed: out.meta.changes, skipped: all.meta.changes });
+    }
+    if (!STATES.includes(/** @type {string} */ (action)) || action === 'replied') throw new AppError('bad_request', 'action is read, done, new, thank or delete');
+    const out = await db.prepare(`UPDATE messages SET status = ?${ids.length + 1} WHERE id IN (${marks})`).bind(...ids, action).run();
+    return json({ ok: true, changed: out.meta.changes, skipped: 0 });
+  }
   if (request.method !== 'POST' || !/^\d+$/.test(id ?? '')) throw new AppError('not_found', `No API route for ${request.method} ${new URL(request.url).pathname}`);
   const row = /** @type {{ id: number, user_id: number | null, status: string } | null} */ (await db.prepare('SELECT id, user_id, status FROM messages WHERE id = ?1').bind(Number(id)).first());
   if (!row) throw new AppError('not_found', `No message ${id}`);
@@ -156,5 +192,6 @@ export async function inbox(request, env, actor, parts) {
   }
   if (!sets.length) throw new AppError('bad_request', 'Send a status, a note or an answer');
   await db.prepare(`UPDATE messages SET ${sets.join(', ')} WHERE id = ?1`).bind(...binds).run();
-  return json({ ok: true });
+  const now = await db.prepare('SELECT status, note, answer, answered_at FROM messages WHERE id = ?1').bind(row.id).first();
+  return json({ ok: true, status: String(now?.status), note: now?.note ?? null, answer: now?.answer ?? null, answered_at: now?.answered_at ?? null });
 }

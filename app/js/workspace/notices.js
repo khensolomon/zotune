@@ -1,97 +1,243 @@
-// Notices (?s=notices), for admins: a bar on every page, for maintenance or
-// information. A notice shows from when it is announced (or starts) until
-// it ends; times are entered in this device's own time zone.
+// Notices (?s=notices), for admins, as MyOrdbok's: the site notices,
+// scheduled ahead (worker/routes/notices.js). The list groups them by state:
+// showing now, scheduled, ended. Choosing one, or New notice, opens the form
+// beside it with a preview drawn by the same code the site uses.
+//
+// Times are entered and shown in this device's time zone and kept as Unix
+// seconds; every visitor sees them in their own.
 
-import { h } from '../dom.js';
-import { get, post } from '../api.js';
-import { pane } from './frame.js';
-import { act, block, hero, loader, twice } from './ui.js';
+import { getJSON, h, mark, postJSON, shortDate, t } from './mo.js';
+import { noticeBar } from '../notices.js';
+
+/** "3 Jan 14:00–15:00", or both days when it ends on another. */
+function windowText(starts, ends) {
+  const a = new Date(starts * 1000);
+  const b = new Date(ends * 1000);
+  const clock = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return a.toDateString() === b.toDateString() ? `${shortDate(a)} ${clock(a)}–${clock(b)}` : `${shortDate(a)} ${clock(a)} – ${shortDate(b)} ${clock(b)}`;
+}
 
 const KINDS = [
-  ['info', 'Information'],
-  ['maintenance', 'Maintenance']
+  ['maintenance', mark('Maintenance'), mark('A bar on every page, for work on the site that readers will notice.')],
+  ['info', mark('Information'), mark('A bar on every page.')],
 ];
+const TEXT_MAX = 280;
+const LINK_MAX = 300;
+
 const AUDIENCES = [
-  ['everyone', 'Everyone'],
-  ['member', 'Signed-in members'],
-  ['editor', 'Editors and above']
+  ['everyone', mark('Everyone')],
+  ['member', mark('Signed-in members')],
+  ['editor', mark('Editors and admins')],
 ];
 
-/** Seconds since 1970 ↔ the value of a datetime-local input, in local time. */
+export async function noticesPane() {
+  const main = h('main', { class: 'ws-main ws-overview ws-notices', 'aria-label': t('Notices') });
+  const list = h('div', { class: 'ws-notice-list' });
+  const editor = h('section', { class: 'ws-card ws-notice-editor', 'aria-label': t('Notice') });
+  const fresh = (h('button', { type: 'button', class: 'ws-primary ws-new' }, t('New notice')));
+  main.append(
+    h(
+      'div',
+      { class: 'ws-work' },
+      h('header', { class: 'ws-ov-head ws-notices-head' }, h('h1', null, t('Notices')), h('span', null, t('Maintenance and news, scheduled ahead.')), fresh),
+      h('div', { class: 'ws-notices-grid' }, list, editor),
+    ),
+  );
+
+  let notices = [];
+  let now = 0;
+
+  const load = async () => {
+    ({ notices, now } = await getJSON('/api/workspace/notices'));
+    // When each shows next: from its announcement (or start) until it ends.
+    for (const n of notices) n.next = n.ends_at > now ? { shows: n.announce_at ?? n.starts_at, starts: n.starts_at, ends: n.ends_at } : null;
+    drawList();
+  };
+
+    const choose = (id, reveal = false) => {
+    const url = new URL(location.href);
+    if (id) url.searchParams.set('id', String(id));
+    else url.searchParams.delete('id');
+    history.replaceState(history.state, '', url);
+    for (const b of list.querySelectorAll('[data-id]')) b.setAttribute('aria-current', String(Number((b).dataset.id) === id));
+    editor.replaceChildren(...form(notices.find((n) => n.id === id) ?? null, async (saved) => {
+      await load();
+      choose(saved);
+    }));
+    if (reveal && editor.getBoundingClientRect().top > list.getBoundingClientRect().top + 40) editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const drawList = () => {
+    const groups = [
+      [t('Showing now'), notices.filter((n) => n.next && n.next.shows <= now)],
+      [t('Scheduled'), notices.filter((n) => n.next && n.next.shows > now)],
+      [t('Ended'), notices.filter((n) => !n.next)],
+    ];
+    const shown = groups.filter(([, g]) => g.length);
+    list.replaceChildren(
+      ...(shown.length
+        ? shown.map(([title, g]) => h('section', { class: 'ws-card ws-notice-group' }, h('h2', null, title), h('ul', { class: 'ws-notice-rows' }, g.map((n) => h('li', null, row(n, now, () => choose(n.id, true)))))))
+        : [h('div', { class: 'ws-card ws-notice-empty' }, h('p', null, t('No notices yet.')), h('p', { class: 'ws-quiet' }, t('A notice tells readers about maintenance or news. Schedule it once; it shows and goes by itself.')))]),
+    );
+  };
+
+  fresh.addEventListener('click', () => choose(null, true));
+  await load();
+  const asked = Number(new URLSearchParams(location.search).get('id'));
+  choose(notices.some((n) => n.id === asked) ? asked : null);
+  return [main];
+}
+
+function row(n, now, onOpen) {
+  const text = n.text;
+  const when = n.next ?? { starts: n.starts_at, ends: n.ends_at };
+  const live = n.next && n.next.shows <= now;
+  const b = h(
+    'button',
+    { type: 'button', class: 'ws-notice-row', 'data-id': String(n.id), 'aria-current': 'false' },
+    h('span', { class: `ws-notice-dot ws-notice-dot-${n.kind}`, 'aria-hidden': 'true' }),
+    h('span', { class: 'ws-notice-main' }, h('span', { class: 'ws-notice-text' }, text), h('span', { class: 'ws-notice-meta' }, t(kindName(n.kind)), ' · ', windowText(when.starts, when.ends), n.audience !== 'everyone' ? ` · ${t(audienceName(n.audience))}` : '')),
+    live ? h('span', { class: 'ws-notice-live' }, t('Live')) : '',
+  );
+  b.addEventListener('click', onOpen);
+  return b;
+}
+
+
+const kindName = (kind) => (KINDS.find(([k]) => k === kind))[1];
+
+const audienceName = (a) => (AUDIENCES.find(([k]) => k === a))[1];
+
+/** A Date as a datetime-local input wants it, in this device's time. */
 export function toInput(at) {
-  if (at === null || at === undefined) return '';
+  if (!at) return '';
   const d = new Date(at * 1000);
-  const p = (n) => String(n).padStart(2, '0');
+  const p = (x) => String(x).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+
 export function fromInput(value) {
-  if (!value) return null;
-  const ms = new Date(value).getTime();
-  if (Number.isNaN(ms)) throw new Error(`Not a date and time: ${value}`);
-  return Math.floor(ms / 1000);
+  return value ? Math.floor(new Date(value).getTime() / 1000) : null;
 }
 
-/** scheduled, announced, showing or over, at `now`. */
+/**
+ * The form for one notice, a new one when null.
+ */
+function form(n, done) {
+  const hour = 3600;
+  const start = n?.starts_at ?? Math.ceil(Date.now() / 1000 / hour) * hour + hour;
+  let kind = n?.kind ?? 'maintenance';
+
+  const kindButtons = KINDS.map(([k, label]) => {
+    const b = (h('button', { type: 'button', class: 'ws-kind', 'aria-pressed': String(k === kind) }, h('span', { class: `ws-notice-dot ws-notice-dot-${k}`, 'aria-hidden': 'true' }), t(label)));
+    b.addEventListener('click', () => {
+      kind = k;
+      kindButtons.forEach((x, i) => x.setAttribute('aria-pressed', String(KINDS[i][0] === k)));
+      about.textContent = t(KINDS.find(([x]) => x === k)?.[2] ?? '');
+      update();
+    });
+    return b;
+  });
+  const about = h('p', { class: 'ws-quiet ws-kind-about' }, t(KINDS.find(([x]) => x === kind)?.[2] ?? ''));
+
+  const text = h('textarea', { rows: 2, maxlength: TEXT_MAX, placeholder: t('What readers are told, in at most {n} letters', { n: TEXT_MAX }) }, n?.text ?? '');
+  const link = (h('input', { type: 'text', inputmode: 'url', maxlength: LINK_MAX, placeholder: t('https://… or a page here, such as /about'), value: n?.link ?? '' }));
+  const starts = (h('input', { type: 'datetime-local', value: toInput(start), required: true }));
+  const ends = (h('input', { type: 'datetime-local', value: toInput(n?.ends_at ?? start + hour), required: true }));
+  const announce = (h('input', { type: 'datetime-local', value: toInput(n?.announce_at ?? null) }));
+  const audience = (h('select', null, AUDIENCES.map(([a, label]) => h('option', { value: a, selected: (n?.audience ?? 'everyone') === a ? true : null }, t(label)))));
+  const preview = h('div', { class: 'ws-preview', 'aria-hidden': 'true' });
+  const out = h('p', { class: 'ws-result', role: 'status' });
+  const save = (h('button', { type: 'submit', class: 'ws-primary' }, n ? t('Save changes') : t('Schedule notice')));
+  const remove = n ? (h('button', { type: 'button', class: 'ws-link-button ws-delete-notice' }, t('Delete'))) : '';
+
+  const draft = () => ({
+    kind,
+    text: text.value.trim(),
+    link: link.value.trim() || null,
+    audience: (audience.value),
+    announce_at: fromInput(announce.value),
+    starts_at: (fromInput(starts.value)),
+    ends_at: (fromInput(ends.value)),
+  });
+
+  const update = () => {
+    const d = draft();
+    const sample = { id: 0, kind, text: d.text || t('Your notice'), link: d.link };
+    preview.replaceChildren(
+      h('span', { class: 'ws-preview-label' }, t('Preview, above the page')),
+      noticeBar(sample, () => {}),
+    );
+  };
+  for (const input of [text, link, starts, ends, announce, audience]) input.addEventListener('input', update);
+
+  const field = (label, control, hint = '') => h('label', { class: 'ws-notice-field' }, h('span', null, label), control, hint ? h('small', null, hint) : '');
+
+  const node = h(
+    'form',
+    { class: 'ws-notice-form', novalidate: true },
+    h('h2', null, n ? t('Edit notice') : t('New notice')),
+    h('div', { class: 'ws-kinds', role: 'group', 'aria-label': t('Kind') }, kindButtons),
+    about,
+    field(t('Text'), text),
+    field(t('Link (optional)'), link),
+    h('div', { class: 'ws-notice-pair' }, field(t('Starts'), starts), field(t('Ends'), ends)),
+    h('div', { class: 'ws-notice-pair' }, field(t('Show from (optional)'), announce, t('To announce it ahead; otherwise it shows from the start.')), field(t('Who sees it'), audience)),
+    preview,
+    h('div', { class: 'ws-notice-actions' }, save, remove, out),
+    n ? h('p', { class: 'ws-quiet' }, t('Last changed {when}', { when: shortDate(new Date(n.updated_at * 1000), { year: true }) })) : '',
+  );
+
+  node.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = draft();
+    if (!d.text) {
+      out.textContent = t('Write what the notice says.');
+      return;
+    }
+    if (!d.starts_at || !d.ends_at) {
+      out.textContent = t('Choose when it starts and ends.');
+      return;
+    }
+    save.disabled = true;
+    out.textContent = t('Saving…');
+    try {
+      const saved = await postJSON(n ? `/api/workspace/notices/${n.id}` : '/api/workspace/notices', d);
+      const id = saved.notice.id;
+      out.textContent = t('Saved.');
+      await done(id);
+    } catch (err) {
+      out.textContent = err instanceof Error ? err.message : String(err);
+    } finally {
+      save.disabled = false;
+    }
+  });
+  if (remove && n) {
+    remove.addEventListener('click', async () => {
+      if (remove.dataset.sure !== '1') {
+        remove.dataset.sure = '1';
+        remove.textContent = t('Delete for good?');
+        return;
+      }
+      remove.disabled = true;
+      try {
+        await postJSON(`/api/workspace/notices/${n.id}/delete`, {});
+        await done(null);
+      } catch (err) {
+        remove.disabled = false;
+        out.textContent = err instanceof Error ? err.message : String(err);
+      }
+    });
+  }
+  update();
+  return [node];
+}
+
+
 export function stateOf(n, now) {
   if (n.ends_at <= now) return 'Over';
   if (n.starts_at <= now) return 'Showing';
   if ((n.announce_at ?? n.starts_at) <= now) return 'Announced';
   return 'Scheduled';
-}
-
-function form(n, done) {
-  const now = Math.floor(Date.now() / 1000);
-  const select = (name, options, value) => h('select', { name }, options.map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
-  const input = (name, type, value, more = {}) => h('input', { name, type, value: value ?? '', ...more });
-  const labelled = (label, control, help = null) => h('label', { class: 'field' }, h('span', null, label), control, help ? h('small', null, help) : null);
-  const f = h(
-    'form',
-    { class: 'ws-form' },
-    labelled('Kind', select('kind', KINDS, n?.kind ?? 'info')),
-    labelled('Text', h('textarea', { name: 'text', rows: 2, maxlength: 280, required: true }, n?.text ?? ''), 'At most 280 letters.'),
-    labelled('Link', input('link', 'text', n?.link, { placeholder: '/about or https://…' }), 'Optional: a page of this site, or an https address.'),
-    labelled('For', select('audience', AUDIENCES, n?.audience ?? 'everyone')),
-    labelled('Starts', input('starts_at', 'datetime-local', toInput(n?.starts_at ?? now), { required: true })),
-    labelled('Ends', input('ends_at', 'datetime-local', toInput(n?.ends_at ?? now + 86400), { required: true })),
-    labelled('Announced from', input('announce_at', 'datetime-local', toInput(n?.announce_at)), 'Optional: show it before it starts, as for maintenance to come.'),
-    h('div', { class: 'ws-buttons' }, act(n ? 'Save' : 'Add the notice', async () => {
-      const v = Object.fromEntries(new FormData(f));
-      await post(n ? `/api/workspace/notices/${n.id}` : '/api/workspace/notices', { kind: v.kind, text: v.text, link: v.link.trim() || null, audience: v.audience, starts_at: fromInput(v.starts_at), ends_at: fromInput(v.ends_at), announce_at: fromInput(v.announce_at) });
-      done();
-    }, 'ws-primary'))
-  );
-  f.addEventListener('submit', (e) => e.preventDefault());
-  return f;
-}
-
-export async function noticesPane() {
-  const list = loader(async (redraw) => {
-    const { notices, now } = await get('/api/workspace/notices');
-    const when = (at) => new Date(at * 1000).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-    return [
-      notices.length
-        ? block(
-            'Notices',
-            notices.map((n) => {
-              const edit = h('details', null, h('summary', null, 'Change'), form(n, redraw));
-              return h(
-                'article',
-                { class: 'ws-card' },
-                h('header', null, h('h2', null, KINDS.find(([k]) => k === n.kind)[1]), h('span', { class: stateOf(n, now) === 'Showing' ? 'ws-pill is-on' : 'ws-pill' }, stateOf(n, now))),
-                h('p', { class: 'ws-message' }, n.text, n.link ? [' ', h('a', { href: n.link }, n.link)] : null),
-                h('p', { class: 'ws-quiet' }, `${when(n.starts_at)} to ${when(n.ends_at)}`, n.announce_at ? `, announced from ${when(n.announce_at)}` : '', ` · ${AUDIENCES.find(([a]) => a === n.audience)[1]}`),
-                edit,
-                h('div', { class: 'ws-buttons' }, twice('Delete', 'Delete this notice?', async () => {
-                  await post(`/api/workspace/notices/${n.id}/delete`);
-                  redraw();
-                }))
-              );
-            })
-          )
-        : h('p', { class: 'ws-quiet' }, 'No notices.'),
-      block('A new notice', h('div', { class: 'ws-card' }, form(null, redraw)))
-    ];
-  });
-  list.el.className = 'ws-block';
-  return pane('ws-notices', [hero('Notices', 'Notices', 'A bar on every page, for maintenance or information.'), list.el], { narrow: true });
 }

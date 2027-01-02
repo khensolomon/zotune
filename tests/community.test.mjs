@@ -16,6 +16,13 @@ test('searches are counted per word and day, and editors sort what was never fou
   const missed = await (await s.get('Edith', 'workspace/searches')).json();
   assert.deepEqual(missed.words.map((w) => [w.term, w.hits]), [['zzyx', 3], ['lungdam mahmah', 1]]);
   assert.deepEqual(missed.total, { words: 2, hits: 4 });
+  assert.deepEqual(missed.counts, { listed: 2, words: 3, hits: 6, missed: 2, found: 1, labels: { none: 2, add: 0, misspelling: 0, noise: 0 } }, 'the counts of the period, across show and label');
+  assert.equal((await (await s.get('Edith', 'workspace/searches?min=5')).json()).words.length, 0);
+  assert.equal((await (await s.get('Edith', 'workspace/searches?shape=phrase')).json()).words[0].term, 'lungdam mahmah');
+  assert.equal((await s.get('Edith', 'workspace/searches?shape=round')).status, 400);
+  const one = await (await s.get('Edith', 'workspace/searches/word?term=zzyx')).json();
+  assert.deepEqual([one.found, one.now, one.daily.length, one.label, one.near], [false, false, 1, null, []]);
+  assert.equal((await s.get('Edith', 'workspace/searches/word?term=nothere')).status, 404);
   const found = await (await s.get('Edith', 'workspace/searches?show=found')).json();
   assert.deepEqual(found.words.map((w) => w.term), ['itna']);
   // Noise leaves the default list; "add" stays in it.

@@ -20,8 +20,12 @@ fn main() {
     // Each command is a permission of its own ("allow-take-links"), granted to
     // the window in capabilities/; a command no capability lists cannot be
     // called from the page at all.
-    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["take_links"])))
-        .expect("tauri build step");
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
+        "take_links",
+        "check_update",
+        "install_update",
+    ])))
+    .expect("tauri build step");
 }
 
 /// 26.12.30+15 → 26.12.30.15
