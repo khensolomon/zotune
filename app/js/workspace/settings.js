@@ -1,113 +1,239 @@
-// Site settings (?s=settings), for admins: worker/lib/settings.js holds the
-// known keys, their defaults and their checks. Each one takes effect as soon
-// as it is saved, without a release. As MyOrdbok's Settings.
+// Site settings (?s=settings), for admins, as MyOrdbok's:
+// worker/lib/settings.js holds the known keys, their defaults and their
+// checks. Each one takes effect as soon as it is saved, without a release:
+// switches that start, stop or pause a part of the site, and a few numbers.
+// Grouped as the site is.
 
-import { h } from '../dom.js';
-import { get, post } from '../api.js';
-import { day } from './format.js';
-import { pane } from './frame.js';
-import { hero } from './ui.js';
+import { getJSON, h, mark, postJSON, shortDate, t } from './mo.js';
+import { fitLinks } from './list-bar.js';
 
 const ON_OFF = [
-  ['on', 'On'],
-  ['off', 'Off']
+  ['on', mark('On')],
+  ['off', mark('Off')]
+];
+const OPEN_CLOSED = [
+  ['on', mark('Open')],
+  ['off', mark('Closed')]
 ];
 
-/** What the page calls each setting, and its choices; grouped as the site is. */
+/** What the page calls each setting, what it does, and its choices; grouped as the site is. */
 export const GROUPS = Object.freeze([
   [
-    'Site',
+    mark('Site'),
     {
       'site.readonly': {
-        title: 'Read-only',
-        about: 'Pauses every change. Reading, searching and signing in go on, and this setting can always be turned back.',
+        title: mark('Read-only'),
+        about: mark('Pauses every change: likes, answers, suggestions, comments, messages and reviews. Reading, searching and signing in go on, and this setting can always be turned back. Pair it with a maintenance notice.'),
         choices: [
-          ['off', 'Off'],
-          ['on', 'On: read-only']
+          ['off', mark('Off')],
+          ['on', mark('On: read-only')]
         ]
       }
     }
   ],
   [
-    'Accounts',
+    mark('Members'),
     {
-      'signup.open': { title: 'New accounts', about: 'Whether a sign-in may create a new account. Members who have one still sign in.', choices: [['on', 'Open'], ['off', 'Closed']] },
+      'signup.open': { title: mark('New accounts'), about: mark('Whether signing in may create a new account. Members who have one still sign in. Close it if fake accounts appear.'), choices: OPEN_CLOSED },
       'signin.apple': {
-        title: 'Sign in with Apple',
-        about: 'For everyone; for accounts that already use it (no new Apple accounts or links); or not offered.',
+        title: mark('Sign in with Apple'),
+        about: mark('Existing accounts only: members who already sign in with Apple still do, and no new account or link uses Apple; the step before switching it off, so nobody is locked out.'),
         choices: [
-          ['on', 'On'],
-          ['existing', 'Existing accounts only'],
-          ['off', 'Off']
+          ['on', mark('On')],
+          ['existing', mark('Existing accounts only')],
+          ['off', mark('Off')]
         ]
       }
     }
   ],
   [
-    'Comments',
-    { 'comments.open': { title: 'New comments', about: 'Whether members may write new comments. Those written stay.', choices: [['on', 'Open'], ['off', 'Closed']] } }
+    mark('Contributions'),
+    {
+      'comments.open': { title: mark('Comments'), about: mark('Open: members comment. Closed: comments show, but no new ones.'), choices: OPEN_CLOSED }
+    }
   ],
   [
-    'Counting use',
+    mark('Counting use'),
     {
-      'usage.counting': { title: 'Counting', about: 'Off: the site keeps nothing, and the pages stop sending.' },
-      'usage.live': { title: 'Reading now', about: 'The pulse behind “reading now”. Off: none are sent; the daily counts go on.' },
-      'usage.pulse': { title: 'Seconds between pulses', about: 'Fewer pulses, fewer writes; “reading now” follows more slowly.', choices: [[30, '30'], [60, '60'], [120, '120']] },
-      'usage.staff': { title: 'Admins and owners', about: 'Whether signed-in admins’ and owners’ own devices are counted.', choices: [['skipped', 'Skipped'], ['counted', 'Counted']] },
-      'usage.city': { title: 'Cities', about: 'The city Cloudflare estimates, with the country. Off: the country only.' },
-      'usage.keep': { title: 'Daily totals kept', about: 'Older totals are removed by the hourly rollup.', choices: [['forever', 'Forever'], ['2y', '2 years'], ['1y', '1 year']] }
+      'usage.counting': { title: mark('Count the app’s use'), about: mark('Whether devices send plain numbers of what they did (the Overview’s Use cards). Off: the site keeps nothing and the pages stop sending. Nothing names a reader or a device either way.'), choices: ON_OFF },
+      'usage.live': { title: mark('Reading now'), about: mark('Whether devices pulse while in front, for the Overview’s Reading now card. Off: the daily counts go on without it.'), choices: ON_OFF },
+      'usage.pulse': {
+        title: mark('Seconds between pulses'),
+        about: mark('How often a device in front says so. More often: a sharper Reading now card, more points written.'),
+        choices: [
+          [30, '30'],
+          [60, '60'],
+          [120, '120']
+        ]
+      },
+      'usage.staff': {
+        title: mark('Admins’ and owners’ devices'),
+        about: mark('Whether the devices of signed-in admins and owners count. Skipped keeps testing out of the numbers.'),
+        choices: [
+          ['skipped', mark('Skipped')],
+          ['counted', mark('Counted')]
+        ]
+      },
+      'usage.city': { title: mark('Cities'), about: mark('Whether Cloudflare’s estimate of the city is kept with the country. Off: the country only.'), choices: ON_OFF },
+      'usage.keep': {
+        title: mark('Keep the daily totals'),
+        about: mark('How long the day-by-day totals stay; the hourly rollup removes older ones.'),
+        choices: [
+          ['forever', mark('Forever')],
+          ['2y', mark('Two years')],
+          ['1y', mark('One year')]
+        ]
+      }
     }
   ]
 ]);
 
-const message = (err) => (err instanceof Error ? err.message : String(err));
+export async function settingsPane() {
+  const main = h('main', { class: 'ws-main ws-account ws-settings', 'aria-label': t('Settings') });
+  const { settings } = await getJSON('/api/workspace/settings');
+  const byKey = new Map(settings.map((s) => [s.key, (s)]));
+  const known = new Set(GROUPS.flatMap(([, g]) => Object.keys(g)));
+  const missing = settings.filter((s) => !known.has(s.key)).map((s) => s.key);
+  if (missing.length) throw new Error(`The workspace has no form for the setting ${missing.join(', ')}`);
 
-function settingRow(key, known, stored, redraw) {
-  const result = h('small', { class: 'ws-result', role: 'status' }, stored.updated_at ? `Changed ${day(stored.updated_at)}` : 'At its default');
-  const choices = known.choices ?? ON_OFF;
-  const buttons = choices.map(([value, label]) => {
-    const b = h('button', { type: 'button', 'aria-current': String(stored.value === value) }, label);
+  // A warning on top while the site is read-only: easy to forget once set.
+  const banner = h('p', { class: 'ws-settings-banner', role: 'status', hidden: byKey.get('site.readonly')?.value !== 'on' }, t('The site is read-only: nobody can like, answer, suggest, comment or send messages until it is turned off below.'));
+  const onChange = (key, value) => {
+    if (key === 'site.readonly') banner.hidden = value !== 'on';
+  };
+  const jump = fitLinks(h(
+    'nav',
+    { class: 'ws-settings-jump', 'aria-label': t('Groups') },
+    GROUPS.map(([group]) => h('a', { href: `#set-${group.toLowerCase()}` }, t(group))),
+  ));
+  const cards = GROUPS.map(([group, items]) =>
+    h(
+      'section',
+      { class: 'ws-settings-card', id: `set-${group.toLowerCase()}`, 'aria-labelledby': `set-${group.toLowerCase()}-h` },
+      h('h2', { id: `set-${group.toLowerCase()}-h` }, t(group)),
+      Object.entries(items).map(([key, k]) => {
+        const s = byKey.get(key);
+        if (!s) throw new Error(`The site has no setting ${key}`);
+        return row(s, k, onChange);
+      }),
+    ),
+  );
+  main.append(
+    h(
+      'div',
+      { class: 'ws-work ws-settings-page' },
+      h('header', { class: 'ws-settings-head' }, h('h1', null, t('Settings')), h('p', null, t('Each change takes effect at once, for everyone; no release needed. A dot marks a setting that is not at its default.'))),
+      banner,
+      jump,
+      h('div', { class: 'ws-settings-cards' }, cards),
+    ),
+  );
+  // Jumping to a group scrolls the work area, not the page.
+  jump.addEventListener('click', (e) => {
+    const a = (e.target).closest('a');
+    if (!a || a.closest('.ws-more-panel')) return;
+    e.preventDefault();
+    main.querySelector((a.getAttribute('href')))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  return [main];
+}
+
+/**
+ * One setting: what it is and does on the left, its control on the right.
+ */
+function row(s, k, onChange) {
+  const note = h('span', { class: 'ws-set-note', role: 'status' });
+  const when = h('span', { class: 'ws-set-when' }, s.updated_at ? t('Changed {date}', { date: shortDate(new Date(s.updated_at * 1000), { year: true }) }) : t('The default'));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const dot = h('span', { class: 'ws-set-dot', title: t('Not the default'), hidden: same(s.value, s.fallback) });
+  /** Saves a value; the control shows it once the site has it. */
+  const save = async (v, undo) => {
+    note.textContent = t('Saving…');
+    note.className = 'ws-set-note';
+    try {
+      await postJSON('/api/workspace/settings', { key: s.key, value: v });
+      s.value = v;
+      note.textContent = t('Saved');
+      note.classList.add('ws-set-ok');
+      when.textContent = t('Changed {date}', { date: shortDate(new Date(), { year: true }) });
+      dot.hidden = same(v, s.fallback);
+      onChange(s.key, v);
+      setTimeout(() => note.textContent === t('Saved') && (note.textContent = ''), 2500);
+    } catch (err) {
+      note.textContent = err instanceof Error ? err.message : String(err);
+      note.classList.add('ws-set-error');
+      undo();
+    }
+  };
+  const control = k.where ? h('a', { class: 'ws-set-where', href: k.where.href }, `${t(k.where.label)} →`) : k.number ? numberControl(s, k, save) : toggleable(k) ? toggleControl(s, k, save) : choiceControl(s, k, save);
+  return h(
+    'div',
+    { class: 'ws-set' },
+    h('div', { class: 'ws-set-text' }, h('h3', null, dot, t(k.title)), h('p', null, t(k.about), k.number?.zero ? ` ${t(k.number.zero)}.` : ''), h('p', { class: 'ws-set-meta' }, when, note)),
+    h('div', { class: 'ws-set-control' }, control),
+  );
+}
+
+/** Two choices, on and off: a switch. */
+const toggleable = (k) => k.choices?.length === 2 && k.choices.every(([v]) => v === 'on' || v === 'off');
+
+function toggleControl(s, k, save) {
+  const label = (v) => t((k.choices?.find(([c]) => c === v))[1]);
+  const state = h('span', { class: 'ws-set-state' }, label(String(s.value)));
+  const sw = (h('button', { type: 'button', role: 'switch', class: `ws-switch${s.key === 'site.readonly' ? ' ws-switch-danger' : ''}`, 'aria-checked': String(s.value === 'on'), 'aria-label': t(k.title) }));
+  sw.addEventListener('click', async () => {
+    const before = String(s.value);
+    const next = before === 'on' ? 'off' : 'on';
+    sw.setAttribute('aria-checked', String(next === 'on'));
+    state.textContent = label(next);
+    sw.disabled = true;
+    await save(next, () => {
+      sw.setAttribute('aria-checked', String(before === 'on'));
+      state.textContent = label(before);
+    });
+    sw.disabled = false;
+  });
+  return h('div', { class: 'ws-set-toggle' }, state, sw);
+}
+
+function choiceControl(s, k, save) {
+  const buttons = (k.choices).map(([v, text]) => {
+    const b = (h('button', { type: 'button', role: 'radio', 'aria-checked': String(s.value === v) }, t(text)));
     b.addEventListener('click', async () => {
-      if (stored.value === value) return;
-      result.textContent = 'Saving…';
-      try {
-        const body = await post('/api/workspace/settings', { key, value });
-        redraw(body.settings);
-      } catch (err) {
-        result.textContent = message(err);
-      }
+      if (s.value === v) return;
+      const before = s.value;
+      const pick = (x) => buttons.forEach((o, i) => o.setAttribute('aria-checked', String((k.choices)[i][0] === x)));
+      pick(v);
+      buttons.forEach((o) => (o.disabled = true));
+      await save(v, () => pick(before));
+      buttons.forEach((o) => (o.disabled = false));
     });
     return b;
   });
-  return h('div', { class: 'ws-line' }, h('span', null, known.title, h('small', null, known.about), result), h('div', { class: 'ws-segments is-inline', role: 'group', 'aria-label': known.title }, buttons));
+  return h('div', { class: 'ws-set-choices', role: 'radiogroup', 'aria-label': t(k.title) }, buttons);
 }
 
-export async function settingsPane() {
-  const panes = pane('ws-settings', [], { narrow: true });
-  const box = panes[0].firstElementChild;
-  const draw = (settings) => {
-    const stored = new Map(settings.map((s) => [s.key, s]));
-    const named = new Set(GROUPS.flatMap(([, keys]) => Object.keys(keys)));
-    const unnamed = settings.filter((s) => !named.has(s.key));
-    const parts = [
-      hero('Settings', 'Settings', 'Each takes effect as soon as it is chosen, on beta and live alike.'),
-      ...GROUPS.map(([title, keys]) =>
-        h(
-          'section',
-          { class: 'ws-block' },
-          h('h2', { class: 'ws-block-title' }, title),
-          h('div', { class: 'ws-card ws-lines' }, Object.entries(keys).map(([key, known]) => {
-            const s = stored.get(key);
-            if (!s) throw new Error(`The site has no setting ${key}; the page and the Worker are of different versions.`);
-            return settingRow(key, known, s, draw);
-          }))
-        )
-      ),
-      // A setting the Worker knows and this page does not name yet is still shown, never hidden.
-      unnamed.length ? h('section', { class: 'ws-block' }, h('h2', { class: 'ws-block-title' }, 'Other'), h('div', { class: 'ws-card ws-lines' }, unnamed.map((s) => h('div', { class: 'ws-line' }, h('span', null, s.key, h('small', null, s.about)), h('code', null, JSON.stringify(s.value)))))) : null
-    ];
-    box.replaceChildren(...parts.filter(Boolean));
+/**
+ * A number, saved when it is left or Enter is pressed.
+ */
+function numberControl(s, k, save) {
+  const n = (k.number);
+  const input = (h('input', { type: 'number', inputmode: 'numeric', min: n.zero ? 0 : n.min, max: n.max, step: 1, value: String(s.value), 'aria-label': t(k.title) }));
+  const commit = () => {
+    if (input.value === String(s.value) || input.value === '') {
+      input.value = String(s.value);
+      return;
+    }
+    const before = String(s.value);
+    save(Number(input.value), () => (input.value = before));
   };
-  draw((await get('/api/workspace/settings')).settings);
-  return panes;
+  input.addEventListener('change', commit);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') input.blur();
+    if (e.key === 'Escape') {
+      input.value = String(s.value);
+      input.blur();
+    }
+  });
+  return h('label', { class: 'ws-set-number' }, input, h('span', null, t(n.unit)));
 }
